@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import { useClientes, Cliente } from '@/features/clientes/api/useClientes';
 import { useUpdateVehiculo } from '@/features/clientes/api/useVehiculos';
+import VehiculoFormDialog from '@/features/clientes/components/VehiculoFormDialog';
 import ClienteFormDialog from '@/features/clientes/components/ClienteFormDialog';
 import { useServicios } from '@/features/servicios/api/useServicios';
 import { useCreateTurno, useUpdateTurno, Turno, Linea, FormaPago } from '../api/useTurnos';
@@ -21,6 +22,7 @@ import { HORAS_AGENDA } from '@/lib/timeSlots';
 import { formatPesos } from '@/lib/format';
 
 const NUEVO_CLIENTE = '__nuevo__';
+const NUEVO_VEHICULO = '__nuevo_vehiculo__';
 
 const FORMA_PAGO_LABEL: Record<FormaPago, string> = {
   CONTADO: 'Contado',
@@ -52,6 +54,7 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
   const [pagado, setPagado] = useState(false);
   const [facturar, setFacturar] = useState(true);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [nuevoVehiculoOpen, setNuevoVehiculoOpen] = useState(false);
   const [error, setError] = useState('');
 
   const clienteSeleccionado = clientes?.find((c) => c.id === clienteId);
@@ -61,13 +64,15 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
   );
   const vehiculoSeleccionado = vehiculosDelCliente.find((v) => v.id === vehiculoId);
 
-  const { data: servicios } = useServicios(vehiculoSeleccionado?.tipo, vehiculoSeleccionado?.subtipo);
   const updateVehiculo = useUpdateVehiculo(clienteSeleccionado?.id ?? 0);
+  const patenteBloqueada = !!vehiculoSeleccionado?.patente;
 
-  // La patente se carga/corrige acá (al momento del turno) y no en el alta
-  // del cliente: un cliente puede tener muchos vehículos y no tiene sentido
-  // pedir todas las patentes de entrada. Se resincroniza con la del
-  // vehículo cada vez que se elige uno distinto.
+  const { data: servicios } = useServicios(vehiculoSeleccionado?.tipo, vehiculoSeleccionado?.subtipo);
+
+  // La patente pertenece al vehículo. Acá solo se carga la primera vez (si el
+  // vehículo todavía no tiene); una vez cargada no se pisa desde el turno,
+  // porque reescribiría el historial de todos sus turnos. Para otro vehículo
+  // se usa "+ Nuevo vehículo"; para corregir un error, la ficha del cliente.
   useEffect(() => {
     if (!open) return;
     setPatente(vehiculoSeleccionado?.patente ?? '');
@@ -135,7 +140,7 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
       facturar,
     };
     try {
-      if (vehiculoSeleccionado && patente.trim() !== (vehiculoSeleccionado.patente ?? '')) {
+      if (vehiculoSeleccionado && !patenteBloqueada) {
         await updateVehiculo.mutateAsync({
           id: vehiculoSeleccionado.id,
           data: {
@@ -191,11 +196,15 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
               label="Vehículo"
               value={vehiculoId}
               onChange={(e) => {
+                if (e.target.value === NUEVO_VEHICULO) {
+                  setNuevoVehiculoOpen(true);
+                  return;
+                }
                 setVehiculoId(Number(e.target.value));
                 setServicioId('');
               }}
               fullWidth
-              disabled={!vehiculosDelCliente.length}
+              disabled={!clienteSeleccionado}
               helperText={clienteSeleccionado && !vehiculosDelCliente.length ? 'Este cliente no tiene vehículos activos' : ' '}
             >
               {vehiculosDelCliente.map((v) => (
@@ -203,6 +212,10 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
                   {v.tipo === 'CAMION' ? '🚛' : '🚗'} {v.subtipo} · {v.patente || 'sin patente'}
                 </MenuItem>
               ))}
+              <Divider component="li" />
+              <MenuItem value={NUEVO_VEHICULO} sx={{ color: 'primary.main', fontWeight: 600 }}>
+                + Nuevo vehículo
+              </MenuItem>
             </TextField>
 
             <TextField
@@ -211,8 +224,12 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
               onChange={(e) => setPatente(e.target.value)}
               required
               fullWidth
-              disabled={!vehiculoId}
-              helperText="Se carga o corrige acá — no en el alta del cliente."
+              disabled={!vehiculoId || patenteBloqueada}
+              helperText={
+                patenteBloqueada
+                  ? 'Si es otro vehículo, elegí "+ Nuevo vehículo". Para corregir la patente, editá el vehículo en Clientes.'
+                  : 'Este vehículo aún no tiene patente: se guarda en el vehículo.'
+              }
             />
 
             <TextField
@@ -283,6 +300,18 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
           </Button>
         </DialogActions>
       </Dialog>
+
+      {clienteSeleccionado && (
+        <VehiculoFormDialog
+          open={nuevoVehiculoOpen}
+          onClose={() => setNuevoVehiculoOpen(false)}
+          clienteId={clienteSeleccionado.id}
+          onSaved={(v) => {
+            setVehiculoId(v.id);
+            setServicioId('');
+          }}
+        />
+      )}
 
       <ClienteFormDialog open={quickCreateOpen} onClose={() => setQuickCreateOpen(false)} onSaved={handleClienteCreado} />
     </>

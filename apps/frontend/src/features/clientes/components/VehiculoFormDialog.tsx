@@ -9,11 +9,12 @@ interface Props {
   onClose: () => void;
   clienteId: number;
   vehiculo?: Vehiculo; // si viene, es edición
+  onSaved?: (vehiculo: Vehiculo) => void;
 }
 
 const emptyForm = { tipo: 'CAMION' as VehiculoTipo, subtipo: '', marca: '', modelo: '', patente: '' };
 
-export default function VehiculoFormDialog({ open, onClose, clienteId, vehiculo }: Props) {
+export default function VehiculoFormDialog({ open, onClose, clienteId, vehiculo, onSaved }: Props) {
   const editing = !!vehiculo;
   const [form, setForm] = useState(emptyForm);
   const { data: subtipos } = useSubtipos(form.tipo);
@@ -50,11 +51,10 @@ export default function VehiculoFormDialog({ open, onClose, clienteId, vehiculo 
       modelo: form.modelo || undefined,
       patente: form.patente || undefined,
     };
-    if (editing) {
-      await updateVehiculo.mutateAsync({ id: vehiculo.id, data });
-    } else {
-      await addVehiculo.mutateAsync(data);
-    }
+    const saved = editing
+      ? await updateVehiculo.mutateAsync({ id: vehiculo.id, data })
+      : await addVehiculo.mutateAsync(data);
+    onSaved?.(saved);
     onClose();
   };
 
