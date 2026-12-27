@@ -226,6 +226,9 @@ model Turno {
   // mensual del contador). Se asigna en el cierre diario, por hora, a los
   // turnos completados; null hasta entonces.
   numeroOrden Int?        @unique @map("numero_orden")
+  // Quién hizo el lavado ("Responsable del servicio" de la orden de trabajo).
+  // Texto libre y opcional: se puede cargar al crear el turno o al completarlo.
+  responsable String?
   // Etapa 3h (Reseñas): se genera al completar el turno — identifica el link
   // público de encuesta que se manda por WhatsApp ("/encuesta/:token"). Null
   // en turnos que todavía no se completaron.

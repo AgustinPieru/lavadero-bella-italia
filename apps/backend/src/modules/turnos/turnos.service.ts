@@ -5,6 +5,12 @@ import { redondear2 } from '../../lib/money';
 
 const TURNO_INCLUDE = { vehiculo: { include: { cliente: true } }, servicio: true } as const;
 
+// Texto libre opcional: vacío o solo espacios = sin responsable (null).
+function limpiarResponsable(valor: string | null | undefined): string | null | undefined {
+  if (valor === undefined) return undefined;
+  return valor?.trim() || null;
+}
+
 function parseFecha(fecha: string): Date {
   // 'fecha' llega como 'YYYY-MM-DD' (sin hora) — se guarda como @db.Date.
   return new Date(`${fecha}T00:00:00.000Z`);
@@ -48,6 +54,7 @@ export interface CreateTurnoInput {
   formaPago: FormaPago;
   pagado?: boolean;
   facturar?: boolean;
+  responsable?: string | null;
 }
 
 export async function createTurno(data: CreateTurnoInput) {
@@ -63,6 +70,7 @@ export async function createTurno(data: CreateTurnoInput) {
       formaPago: data.formaPago,
       pagado: data.pagado ?? false,
       facturar: data.facturar ?? true,
+      responsable: limpiarResponsable(data.responsable),
     },
     include: TURNO_INCLUDE,
   });
@@ -76,6 +84,7 @@ export interface UpdateTurnoInput {
   formaPago: FormaPago;
   pagado: boolean;
   facturar: boolean;
+  responsable?: string | null;
 }
 
 async function findOrThrow(id: number) {
@@ -89,10 +98,16 @@ async function findOrThrow(id: number) {
 export async function updateTurno(id: number, data: UpdateTurnoInput) {
   await findOrThrow(id);
   const precioNeto = await calcularPrecioNeto(data.vehiculoId, data.servicioId);
-  return prisma.turno.update({ where: { id }, data: { ...data, precioNeto }, include: TURNO_INCLUDE });
+  return prisma.turno.update({
+    where: { id },
+    data: { ...data, responsable: limpiarResponsable(data.responsable), precioNeto },
+    include: TURNO_INCLUDE,
+  });
 }
 
-export async function completarTurno(id: number) {
+// `responsable` es opcional y NO bloquea: si no viene, el turno se completa igual
+// y se conserva el que ya tuviera cargado.
+export async function completarTurno(id: number, responsable?: string | null) {
   const actual = await prisma.turno.findUnique({ where: { id } });
   if (!actual) throw { status: 404, message: 'Turno no encontrado', code: 'NOT_FOUND' };
 
@@ -101,7 +116,7 @@ export async function completarTurno(id: number) {
   const resenaToken = actual.resenaToken ?? generarResenaToken();
   const turno = await prisma.turno.update({
     where: { id },
-    data: { estado: 'COMPLETADO', resenaToken },
+    data: { estado: 'COMPLETADO', resenaToken, responsable: limpiarResponsable(responsable) },
     include: TURNO_INCLUDE,
   });
 

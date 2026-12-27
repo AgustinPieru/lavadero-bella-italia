@@ -21,6 +21,7 @@ export interface Turno {
   facturar: boolean;
   facturaId: number | null; // null hasta que el cierre diario lo factura
   numeroOrden: number | null; // N° de orden de trabajo, asignado en el cierre diario
+  responsable: string | null; // quién hizo el lavado (texto libre, opcional)
   vehiculo: Vehiculo & { cliente: Cliente };
   servicio: Servicio;
 }
@@ -34,6 +35,7 @@ export interface TurnoInput {
   formaPago: FormaPago;
   pagado: boolean;
   facturar: boolean;
+  responsable?: string;
 }
 
 function turnosKey(fecha: string) {
@@ -77,8 +79,15 @@ function useTurnoAction(fecha: string, action: string) {
   });
 }
 
+// Completar acepta un responsable opcional: si va vacío, el turno se completa
+// igual (no bloquea).
 export function useCompletarTurno(fecha: string) {
-  return useTurnoAction(fecha, 'completar');
+  const invalidate = useInvalidateTurnos(fecha);
+  return useMutation({
+    mutationFn: async ({ id, responsable }: { id: number; responsable?: string }) =>
+      (await api.patch<Turno>(`/turnos/${id}/completar`, { responsable })).data,
+    onSuccess: invalidate,
+  });
 }
 export function useReabrirTurno(fecha: string) {
   return useTurnoAction(fecha, 'reabrir');

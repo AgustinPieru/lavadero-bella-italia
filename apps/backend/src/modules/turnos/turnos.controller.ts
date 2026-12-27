@@ -52,7 +52,13 @@ function makeAction(fn: (id: number) => Promise<unknown>) {
   };
 }
 
-export const completarTurno = makeAction(service.completarTurno);
+export async function completarTurno(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    res.json(await service.completarTurno(parseInt(req.params.id), req.body?.responsable));
+  } catch (err: any) {
+    res.status(err.status || 500).json({ error: err.message, code: err.code });
+  }
+}
 export const reabrirTurno = makeAction(service.reabrirTurno);
 export const cancelarTurno = makeAction(service.cancelarTurno);
 export const togglePago = makeAction(service.togglePago);

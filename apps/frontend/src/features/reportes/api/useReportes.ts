@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import api from '@/lib/axios';
+import { descargarArchivo } from '@/lib/download';
 
 export interface Reporte {
   lavadosPorDia: { label: string; cantidad: number }[];
@@ -87,5 +88,12 @@ export function useDescargarPlanillaXlsx() {
       a.remove();
       URL.revokeObjectURL(url);
     },
+  });
+}
+
+// Planilla de control - trabajos diarios (Excel) del día elegido.
+export function useDescargarControlDiarioXlsx() {
+  return useMutation({
+    mutationFn: async (fecha: string) => descargarArchivo('/reportes/control-diario.xlsx', { fecha }, `control-diario-${fecha}.xlsx`),
   });
 }

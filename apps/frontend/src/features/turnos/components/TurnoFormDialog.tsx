@@ -53,6 +53,7 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
   const [formaPago, setFormaPago] = useState<FormaPago>('CONTADO');
   const [pagado, setPagado] = useState(false);
   const [facturar, setFacturar] = useState(true);
+  const [responsable, setResponsable] = useState('');
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [nuevoVehiculoOpen, setNuevoVehiculoOpen] = useState(false);
   const [error, setError] = useState('');
@@ -91,6 +92,7 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
       setFormaPago(turno.formaPago);
       setPagado(turno.pagado);
       setFacturar(turno.facturar);
+      setResponsable(turno.responsable ?? '');
     } else {
       setClienteId('');
       setVehiculoId('');
@@ -100,6 +102,7 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
       setFormaPago('CONTADO');
       setPagado(false);
       setFacturar(true);
+      setResponsable('');
     }
   }, [open, turno]);
 
@@ -138,6 +141,7 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
       formaPago,
       pagado,
       facturar,
+      responsable: responsable.trim(),
     };
     try {
       if (vehiculoSeleccionado && !patenteBloqueada) {
@@ -278,6 +282,17 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
                 </MenuItem>
               ))}
             </TextField>
+
+            <TextField
+              label="Responsable del servicio"
+              placeholder="Apellido y nombre (opcional)"
+              helperText="Quién hace el lavado. Sale impreso en la orden de trabajo; también se puede cargar al completar el turno."
+              value={responsable}
+              onChange={(e) => setResponsable(e.target.value)}
+              inputProps={{ maxLength: 120 }}
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+            />
 
             <TextField select label="Estado de pago" value={pagado ? 'si' : 'no'} onChange={(e) => setPagado(e.target.value === 'si')} fullWidth>
               <MenuItem value="si">Pagado</MenuItem>

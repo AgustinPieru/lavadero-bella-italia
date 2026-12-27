@@ -24,6 +24,7 @@ import {
   Replay as ReplayIcon,
   Cancel as CancelIcon,
   ReceiptLong as ReceiptLongIcon,
+  Download as DownloadIcon,
 } from '@mui/icons-material';
 import {
   useTurnosDelDia,
@@ -38,6 +39,8 @@ import {
 import ControlDiarioDialog from '@/features/facturas/components/ControlDiarioDialog';
 import FacturaDetailDialog from '@/features/facturas/components/FacturaDetailDialog';
 import TurnoFormDialog from '../components/TurnoFormDialog';
+import { useDescargarControlDiarioXlsx } from '@/features/reportes/api/useReportes';
+import CompletarTurnoDialog from '../components/CompletarTurnoDialog';
 import TurnoStatTiles from '../components/TurnoStatTiles';
 import { isoDate, formatFechaAgenda, formatPesos } from '@/lib/format';
 import { CANAL_LABEL, CANAL_COLOR, calcularCanal } from '@/lib/fiscal';
@@ -69,10 +72,12 @@ export default function AgendaPage() {
 
   const { data: turnos, isLoading } = useTurnosDelDia(fecha);
   const completar = useCompletarTurno(fecha);
+  const descargarControl = useDescargarControlDiarioXlsx();
   const reabrir = useReabrirTurno(fecha);
   const cancelar = useCancelarTurno(fecha);
   const togglePago = useTogglePago(fecha);
   const toggleFacturar = useToggleFacturar(fecha);
+  const [completarTurno, setCompletarTurno] = useState<Turno | null>(null);
   const [controlDiarioOpen, setControlDiarioOpen] = useState(false);
   const [facturaDetailId, setFacturaDetailId] = useState<number | undefined>(undefined);
 
@@ -108,6 +113,9 @@ export default function AgendaPage() {
           </Stack>
         </Box>
         <Stack direction="row" spacing={1}>
+          <Button variant="outlined" startIcon={<DownloadIcon />} onClick={() => descargarControl.mutate(fecha)} disabled={descargarControl.isPending}>
+            Planilla diaria
+          </Button>
           <Button variant="outlined" startIcon={<ReceiptLongIcon />} onClick={() => setControlDiarioOpen(true)} disabled={!turnos}>
             Cerrar control diario
           </Button>
@@ -143,6 +151,7 @@ export default function AgendaPage() {
                         <TableCell>Vehículo</TableCell>
                         <TableCell>Cliente</TableCell>
                         <TableCell>Servicio</TableCell>
+                        <TableCell>Responsable</TableCell>
                         <TableCell>Estado</TableCell>
                         <TableCell>Pago</TableCell>
                         <TableCell>Facturación</TableCell>
@@ -176,6 +185,7 @@ export default function AgendaPage() {
                               {formatPesos(t.precioNeto)}
                             </Typography>
                           </TableCell>
+                          <TableCell>{t.responsable ?? '—'}</TableCell>
                           <TableCell>
                             <Chip label={ESTADO_LABEL[t.estado]} color={ESTADO_COLOR[t.estado]} size="small" />
                           </TableCell>
@@ -202,7 +212,7 @@ export default function AgendaPage() {
                               <EditIcon fontSize="small" />
                             </IconButton>
                             {t.estado === 'RESERVADO' && (
-                              <IconButton size="small" color="primary" onClick={() => completar.mutate(t.id)} title="Completar">
+                              <IconButton size="small" color="primary" onClick={() => setCompletarTurno(t)} title="Completar">
                                 <CheckCircleIcon fontSize="small" />
                               </IconButton>
                             )}
@@ -227,6 +237,13 @@ export default function AgendaPage() {
           </Card>
         </>
       )}
+
+      <CompletarTurnoDialog
+        turno={completarTurno}
+        onClose={() => setCompletarTurno(null)}
+        saving={completar.isPending}
+        onConfirm={(id, responsable) => completar.mutate({ id, responsable }, { onSuccess: () => setCompletarTurno(null) })}
+      />
 
       <TurnoFormDialog open={dialogOpen} onClose={() => setDialogOpen(false)} fecha={fecha} turno={editingTurno} />
 
