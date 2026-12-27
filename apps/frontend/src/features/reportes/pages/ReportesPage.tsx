@@ -18,6 +18,7 @@ import {
 import { Download as DownloadIcon } from '@mui/icons-material';
 import { useReporte, useDescargarReportePdf } from '../api/useReportes';
 import CajaCard from '@/features/caja/components/CajaCard';
+import PlanillaMensualCard from '../components/PlanillaMensualCard';
 import { isoDate, formatPesos } from '@/lib/format';
 
 type Preset = 'hoy' | '7d' | '30d' | 'mes' | 'custom';
@@ -118,6 +119,8 @@ export default function ReportesPage() {
 
       <CajaCard />
 
+      <PlanillaMensualCard />
+
       <Card sx={{ mb: 3 }}>
         <CardContent>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
@@ -170,7 +173,7 @@ export default function ReportesPage() {
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 3 }}>
             <Tile label="GANANCIA NETA" value={formatPesos(r.ingresos - r.gastosTotal)} detail="Ingresos sin IVA menos gastos" />
             <Tile label="INGRESOS" value={formatPesos(r.ingresos)} detail={`${r.completadosCount} lavados completados`} />
-            <Tile label="TOTAL IVA" value={formatPesos(r.ivaTotal)} detail="Sobre los turnos facturados" />
+            <Tile label="TOTAL IVA" value={formatPesos(r.ivaTotal)} detail="Solo responsable inscripto (empresas)" />
             <Tile label="GASTOS" value={formatPesos(r.gastosTotal)} detail="Sueldos, insumos, servicios" warn />
             <Tile label="TICKET PROMEDIO" value={formatPesos(ticketProm)} detail="Por lavado completado" />
           </Box>

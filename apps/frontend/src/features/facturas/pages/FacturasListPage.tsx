@@ -23,11 +23,13 @@ import { Visibility as VisibilityIcon, CheckCircle as CheckCircleIcon } from '@m
 import { useFacturas, useMarcarPagada, useSaldoPendiente, comprobanteLabel, comprobanteColor, agruparFacturasPorClienteYDia } from '../api/useFacturas';
 import { useClientes } from '@/features/clientes/api/useClientes';
 import FacturaDetailDialog from '../components/FacturaDetailDialog';
+import EmisoresDialog from '../components/EmisoresDialog';
 import { formatPesos } from '@/lib/format';
 
 export default function FacturasListPage() {
   const [clienteId, setClienteId] = useState<number | ''>('');
   const [detailId, setDetailId] = useState<number | undefined>(undefined);
+  const [emisoresOpen, setEmisoresOpen] = useState(false);
   const [cobrarAnchor, setCobrarAnchor] = useState<HTMLElement | null>(null);
   const [cobrarIds, setCobrarIds] = useState<number[]>([]);
 
@@ -54,12 +56,19 @@ export default function FacturasListPage() {
 
   return (
     <Box>
-      <Typography variant="h4" fontWeight={800} gutterBottom>
-        Facturación
-      </Typography>
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={1}>
+        <Typography variant="h4" fontWeight={800} gutterBottom>
+          Facturación
+        </Typography>
+        <Button variant="outlined" onClick={() => setEmisoresOpen(true)}>
+          Emisores
+        </Button>
+      </Stack>
       <Typography variant="body2" color="text.secondary" mb={3}>
-        Las facturas se generan automáticamente al cerrar el control diario de cada fecha, desde la Agenda.
+        Las facturas se generan automáticamente al cerrar el control diario de cada fecha, desde la Agenda. Empresas → responsable
+        inscripto (con IVA); transferencias de particulares → monotributo; efectivo → sin factura.
       </Typography>
+      <EmisoresDialog open={emisoresOpen} onClose={() => setEmisoresOpen(false)} />
 
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} mb={2}>
         <TextField

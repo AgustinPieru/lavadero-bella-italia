@@ -20,6 +20,7 @@ export interface Turno {
   pagado: boolean;
   facturar: boolean;
   facturaId: number | null; // null hasta que el cierre diario lo factura
+  numeroOrden: number | null; // N° de orden de trabajo, asignado en el cierre diario
   vehiculo: Vehiculo & { cliente: Cliente };
   servicio: Servicio;
 }

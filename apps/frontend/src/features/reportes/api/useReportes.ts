@@ -39,3 +39,51 @@ export function useDescargarReportePdf() {
     },
   });
 }
+
+export interface FilaPlanilla {
+  orden: number;
+  fecha: string;
+  ordenDesde: number | null;
+  ordenHasta: number | null;
+  cantidad: number;
+  efectivo: number;
+  monotributo: number;
+  riNeto: number;
+  ivaDf: number;
+  total: number;
+  subtotalSemana: number | null;
+}
+
+export interface PlanillaMensual {
+  mes: string;
+  filas: FilaPlanilla[];
+  totales: { cantidad: number; efectivo: number; monotributo: number; riNeto: number; ivaDf: number; total: number };
+  porcentajes: { efectivo: number; monotributo: number; riNeto: number };
+  ventaMensual: number;
+  ventaDiaria: number;
+  ventaPorUnidad: number;
+}
+
+export function usePlanillaMensual(mes: string) {
+  return useQuery({
+    queryKey: ['planilla-mensual', mes],
+    queryFn: async () => (await api.get<PlanillaMensual>('/reportes/planilla-mensual', { params: { mes } })).data,
+    enabled: /^\d{4}-\d{2}$/.test(mes),
+  });
+}
+
+export function useDescargarPlanillaXlsx() {
+  return useMutation({
+    mutationFn: async (mes: string) => {
+      const res = await api.get('/reportes/planilla-mensual.xlsx', { params: { mes }, responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `planilla-ventas-${mes}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    },
+  });
+}

@@ -3,13 +3,13 @@
 // Todo método exige el Auth{Token,Sign,Cuit} que entrega WSAA (ver wsaa.ts).
 import { XMLParser } from 'fast-xml-parser';
 import { getAuthTicket } from './wsaa';
-import { arcaConfig, isArcaConfigurado, getArcaUrls } from './config';
+import { ArcaCredenciales, isArcaConfigurado, getArcaUrls } from './config';
 
-function ensureConfigurado() {
-  if (!isArcaConfigurado()) {
+function ensureConfigurado(creds: ArcaCredenciales) {
+  if (!isArcaConfigurado(creds)) {
     throw {
       status: 503,
-      message: 'ARCA no está configurado (falta CUIT, certificado, clave privada o punto de venta).',
+      message: 'ARCA no está configurado (falta CUIT, punto de venta, certificado o clave privada del emisor).',
       code: 'ARCA_NO_CONFIGURADO',
     };
   }
@@ -54,12 +54,13 @@ export async function dummy(): Promise<FEDummyResult> {
   return { appServer: r?.AppServer, dbServer: r?.DbServer, authServer: r?.AuthServer };
 }
 
-export async function ultimoComprobanteAutorizado(cbteTipo: number, ptoVta = arcaConfig.puntoVenta): Promise<number> {
-  ensureConfigurado();
-  const auth = await getAuthTicket();
+export async function ultimoComprobanteAutorizado(creds: ArcaCredenciales, cbteTipo: number): Promise<number> {
+  ensureConfigurado(creds);
+  const auth = await getAuthTicket(creds);
+  const ptoVta = creds.puntoVenta;
   const xml = [
     '<ar:FECompUltimoAutorizado>',
-    `<ar:Auth><ar:Token>${auth.token}</ar:Token><ar:Sign>${auth.sign}</ar:Sign><ar:Cuit>${arcaConfig.cuit}</ar:Cuit></ar:Auth>`,
+    `<ar:Auth><ar:Token>${auth.token}</ar:Token><ar:Sign>${auth.sign}</ar:Sign><ar:Cuit>${creds.cuit}</ar:Cuit></ar:Auth>`,
     `<ar:PtoVta>${ptoVta}</ar:PtoVta>`,
     `<ar:CbteTipo>${cbteTipo}</ar:CbteTipo>`,
     '</ar:FECompUltimoAutorizado>',
@@ -97,11 +98,11 @@ export interface SolicitarCaeResult {
 // todavía desde el flujo normal de Facturación (ver facturas.service.ts) —
 // queda disponible para cuando haya certificado real, vía el endpoint
 // POST /facturas/:id/emitir-arca.
-export async function solicitarCae(input: SolicitarCaeInput): Promise<SolicitarCaeResult> {
-  ensureConfigurado();
-  const auth = await getAuthTicket();
-  const ptoVta = arcaConfig.puntoVenta;
-  const proximoNro = (await ultimoComprobanteAutorizado(input.cbteTipo, ptoVta)) + 1;
+export async function solicitarCae(creds: ArcaCredenciales, input: SolicitarCaeInput): Promise<SolicitarCaeResult> {
+  ensureConfigurado(creds);
+  const auth = await getAuthTicket(creds);
+  const ptoVta = creds.puntoVenta;
+  const proximoNro = (await ultimoComprobanteAutorizado(creds, input.cbteTipo)) + 1;
   const hoy = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const alicIva = input.ivaAlicuotaId ?? 5; // 5 = 21%
   // ARCA exige los importes con 2 decimales exactos (ej. "100.00"); un
@@ -113,7 +114,7 @@ export async function solicitarCae(input: SolicitarCaeInput): Promise<SolicitarC
 
   const xml = [
     '<ar:FECAESolicitar>',
-    `<ar:Auth><ar:Token>${auth.token}</ar:Token><ar:Sign>${auth.sign}</ar:Sign><ar:Cuit>${arcaConfig.cuit}</ar:Cuit></ar:Auth>`,
+    `<ar:Auth><ar:Token>${auth.token}</ar:Token><ar:Sign>${auth.sign}</ar:Sign><ar:Cuit>${creds.cuit}</ar:Cuit></ar:Auth>`,
     '<ar:FeCAEReq>',
     `<ar:FeCabReq><ar:CantReg>1</ar:CantReg><ar:PtoVta>${ptoVta}</ar:PtoVta><ar:CbteTipo>${input.cbteTipo}</ar:CbteTipo></ar:FeCabReq>`,
     '<ar:FeDetReq><ar:FECAEDetRequest>',
@@ -131,7 +132,10 @@ export async function solicitarCae(input: SolicitarCaeInput): Promise<SolicitarC
     `<ar:ImpIVA>${impIVA}</ar:ImpIVA>`,
     '<ar:MonId>PES</ar:MonId>',
     '<ar:MonCotiz>1</ar:MonCotiz>',
-    `<ar:Iva><ar:AlicIva><ar:Id>${alicIva}</ar:Id><ar:BaseImp>${impNeto}</ar:BaseImp><ar:Importe>${impIVA}</ar:Importe></ar:AlicIva></ar:Iva>`,
+    // Factura C (monotributo) no discrimina IVA: ARCA rechaza el bloque <Iva>.
+    input.cbteTipo === CBTE_TIPO.FACTURA_C
+      ? ''
+      : `<ar:Iva><ar:AlicIva><ar:Id>${alicIva}</ar:Id><ar:BaseImp>${impNeto}</ar:BaseImp><ar:Importe>${impIVA}</ar:Importe></ar:AlicIva></ar:Iva>`,
     '</ar:FECAEDetRequest></ar:FeDetReq>',
     '</ar:FeCAEReq>',
     '</ar:FECAESolicitar>',

@@ -284,12 +284,12 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
               <MenuItem value="no">Pendiente</MenuItem>
             </TextField>
 
-            <TextField select label="Emitir factura" value={facturar ? 'si' : 'no'} onChange={(e) => setFacturar(e.target.value === 'si')} fullWidth>
-              <MenuItem value="si">Sí</MenuItem>
-              <MenuItem value="no">No</MenuItem>
+            <TextField select label="Facturación" value={facturar ? 'si' : 'no'} onChange={(e) => setFacturar(e.target.value === 'si')} fullWidth>
+              <MenuItem value="si">Automática (según cliente y forma de pago)</MenuItem>
+              <MenuItem value="no">Sin comprobante (excepción)</MenuItem>
             </TextField>
             <Typography variant="caption" color="text.secondary" mt={-1.5}>
-              "No" es para lavados que se cobran pero no entran en la facturación del cierre diario.
+              Automática: empresas → responsable inscripto (con IVA); particulares por transferencia → monotributo; efectivo → sin factura.
             </Typography>
           </Stack>
         </DialogContent>

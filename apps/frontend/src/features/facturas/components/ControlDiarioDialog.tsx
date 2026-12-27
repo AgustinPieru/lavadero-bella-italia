@@ -22,6 +22,7 @@ import { Visibility as VisibilityIcon, ReceiptLong as ReceiptLongIcon } from '@m
 import { useCerrarDiario, useFacturas, comprobanteLabel, comprobanteColor, agruparFacturasPorClienteYDia } from '../api/useFacturas';
 import { Turno, useToggleFacturar } from '@/features/turnos/api/useTurnos';
 import { formatPesos, formatFechaAgenda } from '@/lib/format';
+import { CANAL_LABEL, CANAL_COLOR, calcularCanal } from '@/lib/fiscal';
 
 interface Props {
   open: boolean;
@@ -104,8 +105,8 @@ export default function ControlDiarioDialog({ open, onClose, fecha, fechaDate, t
                     <TableCell align="right">{formatPesos(t.precioNeto)}</TableCell>
                     <TableCell>
                       <Chip
-                        label={t.facturar ? 'Sí' : 'No'}
-                        color={t.facturar ? 'success' : 'default'}
+                        label={t.facturar ? CANAL_LABEL[calcularCanal(t.vehiculo.cliente.esEmpresa, t.formaPago, true)] : 'Sin factura'}
+                        color={t.facturar ? CANAL_COLOR[calcularCanal(t.vehiculo.cliente.esEmpresa, t.formaPago, true)] : 'warning'}
                         size="small"
                         onClick={() => toggleFacturar.mutate(t.id)}
                         sx={{ cursor: 'pointer' }}

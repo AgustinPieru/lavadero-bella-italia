@@ -70,6 +70,41 @@ enum TipoFacturacion {
   INTERNA
 }
 
+// Canal fiscal de una venta — se DERIVA de quién paga y cómo (ver
+// lib/fiscal.ts), no se carga a mano:
+//   EFECTIVO       → cobro en efectivo, sin comprobante ni IVA.
+//   MONOTRIBUTO    → transferencia de un particular, factura del socio
+//                    monotributista (Factura C, sin IVA discriminado).
+//   RESP_INSCRIPTO → todo lo de empresas, factura del socio responsable
+//                    inscripto (Factura A, neto + 21% de IVA).
+enum CanalFiscal {
+  EFECTIVO
+  MONOTRIBUTO
+  RESP_INSCRIPTO
+}
+
+// Cada socio que factura. Hay a lo sumo uno por condición (unique), es decir
+// 2 filas: el monotributista y el responsable inscripto — cada uno con su
+// propio CUIL/CUIT y punto de venta.
+enum CondicionFiscal {
+  MONOTRIBUTO
+  RESP_INSCRIPTO
+}
+
+model Emisor {
+  id         Int             @id @default(autoincrement())
+  condicion  CondicionFiscal @unique
+  nombre     String
+  cuit       String
+  puntoVenta Int?            @map("punto_venta")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
+
+  facturas Factura[]
+
+  @@map("emisores")
+}
+
 model Cliente {
   id                         Int                         @id @default(autoincrement())
   denominacion               String
@@ -187,6 +222,10 @@ model Turno {
   pagado      Boolean     @default(false)
   facturar    Boolean     @default(true) // false = se cobra pero no se emite comprobante (ver Etapa 3f)
   facturaId   Int?        @map("factura_id") // null hasta el cierre diario que lo factura
+  // Número correlativo de orden de trabajo (el "189 a 192" de la planilla
+  // mensual del contador). Se asigna en el cierre diario, por hora, a los
+  // turnos completados; null hasta entonces.
+  numeroOrden Int?        @unique @map("numero_orden")
   // Etapa 3h (Reseñas): se genera al completar el turno — identifica el link
   // público de encuesta que se manda por WhatsApp ("/encuesta/:token"). Null
   // en turnos que todavía no se completaron.
@@ -229,6 +268,10 @@ model Factura {
   fecha       DateTime        @db.Date
   clienteId   Int             @map("cliente_id")
   comprobante TipoFacturacion
+  // Canal fiscal (ver enum CanalFiscal) y socio que emite — emisorId es null
+  // en el canal EFECTIVO, que no tiene comprobante.
+  canal       CanalFiscal     @default(EFECTIVO)
+  emisorId    Int?            @map("emisor_id")
   // Copiado del Turno.facturar que lo originó (ver cerrarDiario en
   // facturas.service.ts). false = son los lavados que se cobraron pero se
   // marcaron "no factura" ese día: no es un comprobante real, solo un
@@ -250,6 +293,7 @@ model Factura {
   createdAt   DateTime        @default(now()) @map("created_at")
 
   cliente                    Cliente                     @relation(fields: [clienteId], references: [id])
+  emisor                     Emisor?                     @relation(fields: [emisorId], references: [id])
   turnos                     Turno[]
   movimientosCuentaCorriente MovimientoCuentaCorriente[]
 

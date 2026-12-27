@@ -1,6 +1,6 @@
 import prisma from '../../lib/prisma';
 import { redondear2 } from '../../lib/money';
-import { IVA_TASA } from '../facturas/facturas.service';
+import { calcularCanal, totalDeNeto } from '../../lib/fiscal';
 import { getSaldoTotalPendiente } from '../cuentaCorriente/cuentaCorriente.service';
 
 export interface SaldoInicialInput {
@@ -51,7 +51,7 @@ export async function getSaldoCaja() {
   const [turnos, gastos, cobros] = await Promise.all([
     prisma.turno.findMany({
       where: { estado: 'COMPLETADO', fecha: { gte: inicial.fecha }, formaPago: { not: 'CUENTA_CORRIENTE' } },
-      select: { precioNeto: true, formaPago: true, facturar: true },
+      select: { precioNeto: true, formaPago: true, facturar: true, vehiculo: { select: { cliente: { select: { esEmpresa: true } } } } },
     }),
     prisma.gasto.findMany({ where: { fecha: { gte: inicial.fecha } }, select: { monto: true, medioPago: true } }),
     prisma.movimientoCuentaCorriente.findMany({
@@ -64,11 +64,12 @@ export async function getSaldoCaja() {
   let efectivo = inicial.efectivo;
   let sinClasificar = 0;
 
-  // Lo que efectivamente entra en mano es precioNeto + IVA cuando el turno
-  // se factura (misma fórmula que cerrarDiario en facturas.service.ts) —
-  // Turno.precioNeto es siempre neto, nunca el total cobrado.
+  // Lo que efectivamente entra es precioNeto + IVA solo en el canal
+  // responsable inscripto (misma regla que cerrarDiario) — Turno.precioNeto
+  // es siempre neto, nunca el total cobrado.
   turnos.forEach((t) => {
-    const monto = t.facturar ? redondear2(t.precioNeto * (1 + IVA_TASA)) : t.precioNeto;
+    const canal = calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar });
+    const monto = totalDeNeto(canal, t.precioNeto);
     if (t.formaPago === 'TRANSFERENCIA') cuenta += monto;
     else efectivo += monto; // CONTADO | EFECTIVO
   });

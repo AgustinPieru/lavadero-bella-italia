@@ -4,6 +4,7 @@ import { Cliente, TipoFacturacion, Vehiculo } from '@/features/clientes/api/useC
 import { FormaPago } from '@/features/turnos/api/useTurnos';
 import { MedioPago } from '@/features/caja/api/useCaja';
 import { Servicio } from '@/features/servicios/api/useServicios';
+import { CanalFiscal, CANAL_LABEL } from '@/lib/fiscal';
 
 export type EstadoFactura = 'PENDIENTE' | 'PAGADA';
 
@@ -15,12 +16,24 @@ export interface FacturaTurno {
   servicio: Servicio;
 }
 
+export type CondicionFiscal = 'MONOTRIBUTO' | 'RESP_INSCRIPTO';
+
+export interface Emisor {
+  id: number;
+  condicion: CondicionFiscal;
+  nombre: string;
+  cuit: string;
+  puntoVenta: number | null;
+}
+
 export interface Factura {
   id: number;
   numero: string;
   fecha: string;
   clienteId: number;
   comprobante: TipoFacturacion;
+  canal: CanalFiscal;
+  emisor: Emisor | null;
   facturar: boolean;
   neto: number;
   iva: number;
@@ -35,19 +48,18 @@ export interface Factura {
   turnos: FacturaTurno[];
 }
 
-// "Con factura" es un comprobante real (con IVA), solo le falta el
-// timbrado de ARCA. "Sin factura" son los turnos que se marcaron "No
-// factura" en el cierre diario — se cobran igual pero nunca fueron una
-// factura de verdad, por eso no comparten el mismo rótulo aunque ambos
-// queden guardados como Factura internamente (ver cerrarDiario).
-export function comprobanteLabel(f: Pick<Factura, 'comprobante' | 'facturar'>): string {
-  if (f.comprobante === 'ARCA') return 'ARCA';
-  return f.facturar ? 'Con factura' : 'Sin factura';
+// El rótulo es el canal fiscal (Efectivo / Monotributo / Resp. Inscripto),
+// que define quién emite el comprobante y si lleva IVA. El efectivo no tiene
+// comprobante real aunque se guarde como Factura internamente (ver
+// cerrarDiario) — solo sirve para mandar la orden de trabajo.
+export function comprobanteLabel(f: Pick<Factura, 'canal'>): string {
+  return CANAL_LABEL[f.canal];
 }
 
-export function comprobanteColor(f: Pick<Factura, 'comprobante' | 'facturar'>): 'success' | 'default' | 'warning' {
-  if (f.comprobante === 'ARCA') return 'success';
-  return f.facturar ? 'default' : 'warning';
+export function comprobanteColor(f: Pick<Factura, 'canal'>): 'success' | 'info' | 'default' {
+  if (f.canal === 'RESP_INSCRIPTO') return 'success';
+  if (f.canal === 'MONOTRIBUTO') return 'info';
+  return 'default';
 }
 
 // Para listar: un cliente con turnos facturados y no facturados el mismo
@@ -201,5 +213,24 @@ export function useEnviarOrdenTrabajo() {
   return useMutation({
     mutationFn: async (id: number) => (await api.post<Factura>(`/facturas/${id}/orden-trabajo/enviar`)).data,
     onSuccess: invalidate,
+  });
+}
+
+export function useEmisores() {
+  return useQuery({
+    queryKey: ['emisores'],
+    queryFn: async () => (await api.get<Emisor[]>('/emisores')).data,
+  });
+}
+
+export function useGuardarEmisor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ condicion, ...data }: { condicion: CondicionFiscal; nombre: string; cuit: string; puntoVenta: number | null }) =>
+      (await api.put<Emisor>(`/emisores/${condicion}`, data)).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['emisores'] });
+      qc.invalidateQueries({ queryKey: ['facturas'] });
+    },
   });
 }

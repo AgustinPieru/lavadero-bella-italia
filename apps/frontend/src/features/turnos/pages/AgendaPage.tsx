@@ -40,6 +40,9 @@ import FacturaDetailDialog from '@/features/facturas/components/FacturaDetailDia
 import TurnoFormDialog from '../components/TurnoFormDialog';
 import TurnoStatTiles from '../components/TurnoStatTiles';
 import { isoDate, formatFechaAgenda, formatPesos } from '@/lib/format';
+import { CANAL_LABEL, CANAL_COLOR, calcularCanal } from '@/lib/fiscal';
+
+const canalDe = (t: Turno) => calcularCanal(t.vehiculo.cliente.esEmpresa, t.formaPago, t.facturar);
 
 const ESTADO_LABEL: Record<EstadoTurno, string> = {
   RESERVADO: 'Reservado',
@@ -142,7 +145,7 @@ export default function AgendaPage() {
                         <TableCell>Servicio</TableCell>
                         <TableCell>Estado</TableCell>
                         <TableCell>Pago</TableCell>
-                        <TableCell>Factura</TableCell>
+                        <TableCell>Facturación</TableCell>
                         <TableCell align="right">Acciones</TableCell>
                       </TableRow>
                     </TableHead>
@@ -187,8 +190,8 @@ export default function AgendaPage() {
                           </TableCell>
                           <TableCell>
                             <Chip
-                              label={t.facturar ? 'Sí' : 'No'}
-                              color={t.facturar ? 'success' : 'default'}
+                              label={t.facturar ? CANAL_LABEL[canalDe(t)] : 'Sin factura'}
+                              color={t.facturar ? CANAL_COLOR[canalDe(t)] : 'warning'}
                               size="small"
                               onClick={() => toggleFacturar.mutate(t.id)}
                               sx={{ cursor: 'pointer' }}

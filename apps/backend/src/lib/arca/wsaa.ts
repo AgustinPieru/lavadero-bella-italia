@@ -8,7 +8,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import forge from 'node-forge';
 import { XMLParser } from 'fast-xml-parser';
-import { arcaConfig, isArcaConfigurado, getArcaUrls } from './config';
+import { ArcaCredenciales, isArcaConfigurado, getArcaUrls } from './config';
 
 export interface AuthTicket {
   token: string;
@@ -17,8 +17,8 @@ export interface AuthTicket {
 }
 
 // El ticket dura ~12hs y ARCA rate-limita logins repetidos para el mismo
-// servicio — se cachea en memoria por proceso, por "service" (acá siempre
-// "wsfe", pero queda genérico).
+// servicio — se cachea en memoria por proceso, por emisor (CUIT) y "service"
+// (acá siempre "wsfe", pero queda genérico).
 const ticketCache = new Map<string, AuthTicket>();
 
 function buildTicketRequestXml(service: string): string {
@@ -43,9 +43,9 @@ function buildTicketRequestXml(service: string): string {
 // Firma el TRA como CMS/PKCS#7 (igual que `openssl smime -sign`) con el
 // certificado y la clave privada del lavadero, y lo devuelve en base64 —
 // así es como ARCA exige recibirlo en loginCms.
-function signTicketRequest(traXml: string): string {
-  const certPem = fs.readFileSync(arcaConfig.certPath, 'utf8');
-  const keyPem = fs.readFileSync(arcaConfig.keyPath, 'utf8');
+function signTicketRequest(traXml: string, creds: ArcaCredenciales): string {
+  const certPem = fs.readFileSync(creds.certPath, 'utf8');
+  const keyPem = fs.readFileSync(creds.keyPath, 'utf8');
 
   const p7 = forge.pkcs7.createSignedData();
   p7.content = forge.util.createBuffer(traXml, 'utf8');
@@ -99,22 +99,23 @@ async function callLoginCms(cmsBase64: string): Promise<string> {
   return loginCmsReturn;
 }
 
-export async function getAuthTicket(service = 'wsfe'): Promise<AuthTicket> {
-  if (!isArcaConfigurado()) {
+export async function getAuthTicket(creds: ArcaCredenciales, service = 'wsfe'): Promise<AuthTicket> {
+  if (!isArcaConfigurado(creds)) {
     throw {
       status: 503,
-      message: 'ARCA no está configurado (falta CUIT, certificado o clave privada). Ver apps/backend/src/lib/arca/config.ts.',
+      message: 'ARCA no está configurado (falta CUIT/punto de venta del emisor, certificado o clave privada). Ver apps/backend/src/lib/arca/config.ts.',
       code: 'ARCA_NO_CONFIGURADO',
     };
   }
 
-  const cached = ticketCache.get(service);
+  const cacheKey = `${creds.cuit}:${service}`;
+  const cached = ticketCache.get(cacheKey);
   if (cached && new Date(cached.expirationTime).getTime() > Date.now() + 60_000) {
     return cached;
   }
 
   const tra = buildTicketRequestXml(service);
-  const cms = signTicketRequest(tra);
+  const cms = signTicketRequest(tra, creds);
   const loginTicketResponseXml = await callLoginCms(cms);
 
   const parser = new XMLParser({ removeNSPrefix: true });
@@ -130,14 +131,14 @@ export async function getAuthTicket(service = 'wsfe'): Promise<AuthTicket> {
     sign: credentials.sign,
     expirationTime: header?.expirationTime ?? new Date(Date.now() + 10 * 60_000).toISOString(),
   };
-  ticketCache.set(service, ticket);
+  ticketCache.set(cacheKey, ticket);
   return ticket;
 }
 
 // Útil para debug manual: hash del certificado configurado, para confirmar
 // desde los logs que se está usando el archivo esperado sin volcar la clave.
-export function certFingerprint(): string | null {
-  if (!arcaConfig.certPath || !fs.existsSync(arcaConfig.certPath)) return null;
-  const certPem = fs.readFileSync(arcaConfig.certPath, 'utf8');
+export function certFingerprint(creds: ArcaCredenciales): string | null {
+  if (!creds.certPath || !fs.existsSync(creds.certPath)) return null;
+  const certPem = fs.readFileSync(creds.certPath, 'utf8');
   return crypto.createHash('sha256').update(certPem).digest('hex').slice(0, 16);
 }

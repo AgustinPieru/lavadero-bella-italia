@@ -1,31 +1,58 @@
 // Configuración de la integración con ARCA (ex-AFIP) — Web Service de
 // Factura Electrónica (WSFEv1) + Web Service de Autenticación (WSAA).
 //
-// Nada de esto se activa solo: mientras falten CUIT/certificado/clave
-// privada, isArcaConfigurado() da false y arcaClient.ts corta con un error
-// claro ANTES de intentar cualquier llamada real a ARCA.
+// Hay DOS emisores (socios) con CUIL/CUIT distintos: el monotributista y el
+// responsable inscripto (ver modelo Emisor). Cada uno tiene su propio
+// certificado digital y su propio punto de venta. El CUIT y el punto de venta
+// se cargan en la tabla `emisores` (pantalla Facturación → Emisores); las
+// rutas del certificado y la clave privada van por variable de entorno:
 //
-// Para activarlo en el futuro:
-//   1. Gestionar en ARCA (con Clave Fiscal) un certificado digital para el
-//      CUIT del lavadero, autorizado para el servicio "wsfe".
-//   2. Guardar el certificado (.crt/.pem) y la clave privada (.key) en
-//      apps/backend/certs/ (carpeta gitignoreada) o donde indiquen las env vars.
-//   3. Completar las variables de entorno de abajo.
-//   4. Para probar primero en homologación (testing), dejar ARCA_ENV=homologacion
-//      — ahí ARCA da certificados de prueba aparte, no sirven los de producción.
+//   ARCA_CERT_PATH_MONOTRIBUTO / ARCA_KEY_PATH_MONOTRIBUTO
+//   ARCA_CERT_PATH_RESP_INSCRIPTO / ARCA_KEY_PATH_RESP_INSCRIPTO
+//
+// Nada se activa solo: mientras falte cualquiera de esos datos,
+// isArcaConfigurado() da false y se corta con un error claro ANTES de
+// intentar una llamada real a ARCA.
+//
+// Para activar un emisor:
+//   1. Gestionar en ARCA (con Clave Fiscal del socio) un certificado digital
+//      autorizado para el servicio "wsfe".
+//   2. Guardar .crt y .key en apps/backend/certs/ (carpeta gitignoreada).
+//   3. Completar las variables de entorno de arriba y cargar CUIT/punto de
+//      venta del emisor en la app.
+//   4. Para probar primero en homologación dejar ARCA_ENV=homologacion — ahí
+//      ARCA da certificados de prueba aparte.
 
 export type ArcaEnv = 'homologacion' | 'produccion';
+export type CondicionEmisor = 'MONOTRIBUTO' | 'RESP_INSCRIPTO';
 
 export const arcaConfig = {
   env: (process.env.ARCA_ENV as ArcaEnv) || 'homologacion',
-  cuit: process.env.ARCA_CUIT || '',
-  certPath: process.env.ARCA_CERT_PATH || '',
-  keyPath: process.env.ARCA_KEY_PATH || '',
-  puntoVenta: parseInt(process.env.ARCA_PUNTO_VENTA || '0', 10),
 };
 
-export function isArcaConfigurado(): boolean {
-  return !!(arcaConfig.cuit && arcaConfig.certPath && arcaConfig.keyPath && arcaConfig.puntoVenta);
+export interface ArcaCredenciales {
+  condicion: CondicionEmisor;
+  cuit: string;
+  puntoVenta: number;
+  certPath: string;
+  keyPath: string;
+}
+
+export function getArcaCredenciales(
+  condicion: CondicionEmisor,
+  emisor: { cuit: string; puntoVenta: number | null }
+): ArcaCredenciales {
+  return {
+    condicion,
+    cuit: emisor.cuit.replace(/-/g, ''),
+    puntoVenta: emisor.puntoVenta ?? 0,
+    certPath: process.env[`ARCA_CERT_PATH_${condicion}`] || '',
+    keyPath: process.env[`ARCA_KEY_PATH_${condicion}`] || '',
+  };
+}
+
+export function isArcaConfigurado(c: ArcaCredenciales): boolean {
+  return !!(c.cuit && c.certPath && c.keyPath && c.puntoVenta);
 }
 
 // URLs oficiales — ver "Manual para el desarrollador V.4.7" (WSFEv1) y

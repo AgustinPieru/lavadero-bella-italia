@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth.middleware';
-import { getReporte, getReportePdf } from './reportes.controller';
+import { getReporte, getReportePdf, getPlanillaMensual, getPlanillaMensualXlsx } from './reportes.controller';
 
 const router = Router();
 
@@ -8,5 +8,7 @@ router.use(authenticate);
 
 router.get('/', getReporte);
 router.get('/pdf', getReportePdf);
+router.get('/planilla-mensual', getPlanillaMensual);
+router.get('/planilla-mensual.xlsx', getPlanillaMensualXlsx);
 
 export default router;
