@@ -5,8 +5,10 @@ export interface Reporte {
   lavadosPorDia: { label: string; cantidad: number }[];
   ingresos: number;
   ivaTotal: number;
+  egresosTotal: number;
+  manoDeObraTotal: number;
   gastosTotal: number;
-  gastosPorCategoria: Record<string, number>;
+  egresosPorImputacion: Record<string, number>;
   porFormaPago: Record<string, { cantidad: number; monto: number }>;
   topEmpresas: { nombre: string; lavados: number; monto: number }[];
   camiones: number;

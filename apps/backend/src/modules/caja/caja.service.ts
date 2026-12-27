@@ -48,12 +48,16 @@ export async function getSaldoCaja() {
     };
   }
 
-  const [turnos, gastos, cobros] = await Promise.all([
+  const [turnos, egresos, manoDeObra, cobros] = await Promise.all([
     prisma.turno.findMany({
       where: { estado: 'COMPLETADO', fecha: { gte: inicial.fecha }, formaPago: { not: 'CUENTA_CORRIENTE' } },
       select: { precioNeto: true, formaPago: true, facturar: true, vehiculo: { select: { cliente: { select: { esEmpresa: true } } } } },
     }),
-    prisma.gasto.findMany({ where: { fecha: { gte: inicial.fecha } }, select: { monto: true, medioPago: true } }),
+    prisma.egreso.findMany({ where: { fecha: { gte: inicial.fecha } }, select: { monto: true, medioPago: true } }),
+    prisma.manoDeObra.findMany({
+      where: { fechaPago: { gte: inicial.fecha } },
+      select: { sueldoNeto: true, cargasSociales: true, adicionales: true, medioPago: true },
+    }),
     prisma.movimientoCuentaCorriente.findMany({
       where: { fecha: { gte: inicial.fecha }, haber: { gt: 0 } },
       select: { haber: true, medioPago: true },
@@ -74,10 +78,16 @@ export async function getSaldoCaja() {
     else efectivo += monto; // CONTADO | EFECTIVO
   });
 
-  gastos.forEach((g) => {
+  egresos.forEach((g) => {
     if (g.medioPago === 'CUENTA') cuenta -= g.monto;
     else if (g.medioPago === 'EFECTIVO') efectivo -= g.monto;
     else sinClasificar += g.monto;
+  });
+
+  manoDeObra.forEach((m) => {
+    const total = m.sueldoNeto + m.cargasSociales + m.adicionales;
+    if (m.medioPago === 'CUENTA') cuenta -= total;
+    else efectivo -= total;
   });
 
   cobros.forEach((m) => {

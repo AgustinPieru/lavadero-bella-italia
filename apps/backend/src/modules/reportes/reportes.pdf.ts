@@ -9,13 +9,6 @@ const FORMA_PAGO_LABEL: Record<string, string> = {
   EFECTIVO: 'Efectivo',
   CUENTA_CORRIENTE: 'Cuenta corriente',
 };
-const CATEGORIA_LABEL: Record<string, string> = {
-  SUELDOS: 'Sueldos',
-  IMPUESTOS: 'Impuestos',
-  SERVICIOS: 'Servicios',
-  INSUMOS: 'Insumos',
-  OTRO: 'Otro',
-};
 
 function pesos(n: number): string {
   return `$${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -73,10 +66,11 @@ export async function generarReportePdf(res: Response, rango: RangoInput): Promi
 
   doc.font('Helvetica-Bold').fontSize(11);
   const resumen = [
-    ['Ganancia neta', pesos(r.ingresos - r.gastosTotal)],
+    ['Ganancia neta', pesos(r.ingresos - r.egresosTotal - r.manoDeObraTotal)],
     ['Ingresos', pesos(r.ingresos)],
     ['Total IVA', pesos(r.ivaTotal)],
-    ['Gastos', pesos(r.gastosTotal)],
+    ['Egresos', pesos(r.egresosTotal)],
+    ['Mano de obra', pesos(r.manoDeObraTotal)],
     ['Ticket promedio', pesos(ticketProm)],
   ];
   resumen.forEach(([label, value]) => {
@@ -102,14 +96,14 @@ export async function generarReportePdf(res: Response, rango: RangoInput): Promi
     [250, 100, 150]
   );
 
-  doc.font('Helvetica-Bold').fontSize(13).text('Gastos por categoría');
+  doc.font('Helvetica-Bold').fontSize(13).text('Egresos por imputación');
   doc.moveDown(0.3);
   tabla(
     doc,
-    ['Categoría', 'Monto'],
-    Object.entries(r.gastosPorCategoria)
+    ['Imputación', 'Monto'],
+    Object.entries(r.egresosPorImputacion)
       .sort((a, b) => b[1] - a[1])
-      .map(([cat, monto]) => [CATEGORIA_LABEL[cat] ?? cat, pesos(monto)]),
+      .map(([cat, monto]) => [cat, pesos(monto)]),
     [250, 150]
   );
 
@@ -122,7 +116,7 @@ export async function generarReportePdf(res: Response, rango: RangoInput): Promi
     [250, 100, 150]
   );
 
-  doc.fontSize(8).fillColor('#999999').text('Este reporte se generó automáticamente con los turnos y gastos cargados en el sistema para el período elegido.');
+  doc.fontSize(8).fillColor('#999999').text('Este reporte se generó automáticamente con los turnos, egresos y mano de obra cargados en el sistema para el período elegido.');
 
   doc.end();
 }

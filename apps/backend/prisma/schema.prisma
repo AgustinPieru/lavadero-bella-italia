@@ -374,21 +374,26 @@ model HorarioDia {
 }
 
 // ──────────────────────────────────────────────
-// Etapa 3g: Gastos. Sin relación con otras tablas (nadie referencia un
-// Gasto), así que a diferencia de Cliente/Servicio acá "baja" es borrar de
-// verdad — no hace falta un flag `activo`.
+// Egresos y Mano de obra (reemplazan al viejo modelo único "Gasto"). El
+// contador los lleva en dos planillas distintas y la ganancia se calcula
+// como Ventas − Egresos − Mano de obra:
+//   - Egreso: una compra/pago a un proveedor, imputado a una cuenta del
+//     catálogo (Insumos Lavadero, Mant y Rep, Gtos adm, etc.).
+//   - ManoDeObra: un registro por mes con sueldo neto, cargas sociales y
+//     adicionales. Nadie referencia estos registros, así que "baja" es
+//     borrar de verdad.
 // ──────────────────────────────────────────────
 
-enum CategoriaGasto {
-  SUELDOS
-  IMPUESTOS
-  SERVICIOS
-  INSUMOS
-  OTRO
+// "O INF" de la planilla del contador: L IVA = va por Libro IVA (con
+// factura), CAJA = salió de caja, CAJA EST = caja, pago a organismos estatales.
+enum OrigenEgreso {
+  LIBRO_IVA
+  CAJA
+  CAJA_EST
 }
 
 // Etapa 3j (Caja): de dónde sale/entra la plata — distingue la cuenta
-// bancaria del efectivo en mano. Nullable en Gasto y en
+// bancaria del efectivo en mano. Nullable en Egreso y en
 // MovimientoCuentaCorriente porque los registros de antes de esta etapa no
 // lo tienen (y no hace falta completarlo a mano: quedan fuera del cálculo
 // de saldoCaja, que solo mira movimientos desde la fecha de SaldoInicialCaja
@@ -398,17 +403,51 @@ enum MedioPago {
   EFECTIVO
 }
 
-model Gasto {
-  id          Int            @id @default(autoincrement())
-  fecha       DateTime       @db.Date
-  categoria   CategoriaGasto
-  monto       Float
-  descripcion String?
-  medioPago   MedioPago?     @map("medio_pago")
-  createdAt   DateTime       @default(now()) @map("created_at")
+// Catálogo editable de imputaciones (las columnas de la planilla de egresos).
+model Imputacion {
+  id        Int      @id @default(autoincrement())
+  nombre    String   @unique
+  orden     Int      @default(0)
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  egresos Egreso[]
+
+  @@map("imputaciones")
+}
+
+model Egreso {
+  id           Int          @id @default(autoincrement())
+  fecha        DateTime     @db.Date
+  proveedor    String
+  origen       OrigenEgreso
+  imputacionId Int          @map("imputacion_id")
+  monto        Float
+  descripcion  String?
+  medioPago    MedioPago?   @map("medio_pago")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  imputacion Imputacion @relation(fields: [imputacionId], references: [id])
 
   @@index([fecha])
-  @@map("gastos")
+  @@map("egresos")
+}
+
+model ManoDeObra {
+  id             Int       @id @default(autoincrement())
+  periodo        String    @unique // 'YYYY-MM' — un registro por mes
+  dotacion       String // texto libre: "2 OPERARIOS", "2/3 OPERARIOS"
+  sueldoNeto     Float     @map("sueldo_neto")
+  cargasSociales Float     @map("cargas_sociales")
+  adicionales    Float     @default(0)
+  // Cuándo y por dónde se pagó: es lo que resta de la caja y lo que entra
+  // en la ganancia del período del reporte.
+  fechaPago      DateTime  @map("fecha_pago") @db.Date
+  medioPago      MedioPago @map("medio_pago")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@index([fechaPago])
+  @@map("mano_de_obra")
 }
 
 // ──────────────────────────────────────────────

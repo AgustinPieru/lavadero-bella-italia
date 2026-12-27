@@ -38,14 +38,6 @@ const FORMA_PAGO_LABEL: Record<string, string> = {
   CUENTA_CORRIENTE: 'Cuenta corriente',
 };
 
-const CATEGORIA_LABEL: Record<string, string> = {
-  SUELDOS: 'Sueldos',
-  IMPUESTOS: 'Impuestos',
-  SERVICIOS: 'Servicios',
-  INSUMOS: 'Insumos',
-  OTRO: 'Otro',
-};
-
 function rangoPorPreset(preset: Preset): { desde: string; hasta: string } {
   const hoy = new Date();
   const hasta = isoDate(hoy);
@@ -171,10 +163,11 @@ export default function ReportesPage() {
       ) : (
         <>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 3 }}>
-            <Tile label="GANANCIA NETA" value={formatPesos(r.ingresos - r.gastosTotal)} detail="Ingresos sin IVA menos gastos" />
+            <Tile label="GANANCIA NETA" value={formatPesos(r.ingresos - r.egresosTotal - r.manoDeObraTotal)} detail="Ventas − egresos − mano de obra" />
             <Tile label="INGRESOS" value={formatPesos(r.ingresos)} detail={`${r.completadosCount} lavados completados`} />
             <Tile label="TOTAL IVA" value={formatPesos(r.ivaTotal)} detail="Solo responsable inscripto (empresas)" />
-            <Tile label="GASTOS" value={formatPesos(r.gastosTotal)} detail="Sueldos, insumos, servicios" warn />
+            <Tile label="EGRESOS" value={formatPesos(r.egresosTotal)} detail="Proveedores y gastos operativos" warn />
+            <Tile label="MANO DE OBRA" value={formatPesos(r.manoDeObraTotal)} detail="Sueldos y cargas sociales" warn />
             <Tile label="TICKET PROMEDIO" value={formatPesos(ticketProm)} detail="Por lavado completado" />
           </Box>
 
@@ -276,29 +269,29 @@ export default function ReportesPage() {
           <Card sx={{ mb: 3 }}>
             <CardContent>
               <Typography variant="h6" fontWeight={700} mb={1}>
-                Gastos por categoría
+                Egresos por imputación
               </Typography>
               <Box sx={{ overflowX: 'auto' }}>
                 <Table size="small">
                   <TableHead>
                     <TableRow>
-                      <TableCell>Categoría</TableCell>
+                      <TableCell>Imputación</TableCell>
                       <TableCell align="right">Monto</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {Object.entries(r.gastosPorCategoria).length === 0 ? (
+                    {Object.entries(r.egresosPorImputacion).length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={2} sx={{ color: 'text.secondary' }}>
-                          Sin gastos cargados en este período
+                          Sin egresos cargados en este período
                         </TableCell>
                       </TableRow>
                     ) : (
-                      Object.entries(r.gastosPorCategoria)
+                      Object.entries(r.egresosPorImputacion)
                         .sort((a, b) => b[1] - a[1])
                         .map(([cat, monto]) => (
                           <TableRow key={cat}>
-                            <TableCell>{CATEGORIA_LABEL[cat] ?? cat}</TableCell>
+                            <TableCell>{cat}</TableCell>
                             <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
                               {formatPesos(monto)}
                             </TableCell>

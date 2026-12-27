@@ -21,26 +21,31 @@ function diasEnRango(desde: Date, hasta: Date): Date[] {
   return out;
 }
 
-// Agrega turnos y gastos del rango elegido — las mismas fuentes que usan
-// Agenda y Gastos, así que el reporte siempre es consistente con lo cargado
+// Agrega turnos, egresos y mano de obra del rango elegido — las mismas fuentes que usan
+// Agenda y Gastos (Egresos / Mano de obra), así que el reporte siempre es consistente con lo cargado
 // ahí (sin planillas ni cálculos aparte).
 export async function computeReporte({ desde, hasta }: RangoInput) {
   const desdeDate = parseFecha(desde);
   const hastaDate = parseFecha(hasta);
 
-  const [turnos, gastos] = await Promise.all([
+  const [turnos, egresos, manoDeObra] = await Promise.all([
     prisma.turno.findMany({
       where: { fecha: { gte: desdeDate, lte: hastaDate } },
       include: { vehiculo: { include: { cliente: true } } },
     }),
-    prisma.gasto.findMany({ where: { fecha: { gte: desdeDate, lte: hastaDate } } }),
+    prisma.egreso.findMany({ where: { fecha: { gte: desdeDate, lte: hastaDate } }, include: { imputacion: true } }),
+    prisma.manoDeObra.findMany({ where: { fechaPago: { gte: desdeDate, lte: hastaDate } } }),
   ]);
 
   const completados = turnos.filter((t) => t.estado === 'COMPLETADO');
   const cancelados = turnos.filter((t) => t.estado === 'CANCELADO');
   const noCancelados = turnos.filter((t) => t.estado !== 'CANCELADO');
   const ingresos = completados.reduce((a, t) => a + t.precioNeto, 0);
-  const gastosTotal = gastos.reduce((a, g) => a + g.monto, 0);
+  const egresosTotal = redondear2(egresos.reduce((a, g) => a + g.monto, 0));
+  const manoDeObraTotal = redondear2(manoDeObra.reduce((a, m) => a + m.sueldoNeto + m.cargasSociales + m.adicionales, 0));
+  // Ganancia = ventas − egresos − mano de obra (el contador los lleva por
+  // separado). gastosTotal queda como la suma de ambos.
+  const gastosTotal = redondear2(egresosTotal + manoDeObraTotal);
   // precioNeto es siempre neto (ver Servicio.precio en schema.prisma) — el
   // 21% solo corresponde al canal responsable inscripto (empresas), mismo
   // criterio que cerrarDiario en facturas.service.ts.
@@ -51,9 +56,9 @@ export async function computeReporte({ desde, hasta }: RangoInput) {
     }, 0)
   );
 
-  const gastosPorCategoria: Record<string, number> = {};
-  gastos.forEach((g) => {
-    gastosPorCategoria[g.categoria] = (gastosPorCategoria[g.categoria] ?? 0) + g.monto;
+  const egresosPorImputacion: Record<string, number> = {};
+  egresos.forEach((g) => {
+    egresosPorImputacion[g.imputacion.nombre] = (egresosPorImputacion[g.imputacion.nombre] ?? 0) + g.monto;
   });
 
   const porFormaPago: Record<string, { cantidad: number; monto: number }> = {};
@@ -89,8 +94,10 @@ export async function computeReporte({ desde, hasta }: RangoInput) {
     lavadosPorDia,
     ingresos,
     ivaTotal,
+    egresosTotal,
+    manoDeObraTotal,
     gastosTotal,
-    gastosPorCategoria,
+    egresosPorImputacion,
     porFormaPago,
     topEmpresas,
     camiones,

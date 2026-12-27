@@ -1,6 +1,7 @@
 import prisma from '../../lib/prisma';
 import { redondear2 } from '../../lib/money';
 import { calcularCanal, ivaDeNeto, IVA_TASA } from '../../lib/fiscal';
+import { validarMes } from '../../lib/periodo';
 
 // Una fila por día con actividad — es la "Planilla resumen mensual de
 // ventas" que lleva el contador. Cada columna de plata es la venta del día
@@ -31,15 +32,6 @@ export interface PlanillaMensual {
   ventaMensual: number; // efectivo + monotributo + riNeto (sin IVA)
   ventaDiaria: number; // ventaMensual / días con actividad
   ventaPorUnidad: number; // ventaMensual / lavados
-}
-
-const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
-
-export function validarMes(mes: string | undefined): string {
-  if (!mes || !MES_RE.test(mes)) {
-    throw { status: 422, message: 'Mes inválido (formato YYYY-MM)', code: 'VALIDATION_ERROR' };
-  }
-  return mes;
 }
 
 // Lunes de la semana de una fecha (UTC), como clave YYYY-MM-DD.
