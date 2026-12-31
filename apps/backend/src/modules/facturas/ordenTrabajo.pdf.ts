@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import PDFDocument from 'pdfkit';
 import { Response } from 'express';
-import { calcularCanal, totalDeNeto } from '../../lib/fiscal';
+import { calcularCanal, ivaDeNeto, totalDeNeto } from '../../lib/fiscal';
 
 // Formulario "Orden de trabajo" del lavadero: UNA por vehículo (cada turno
 // tiene su propio número de orden, ver Turno.numeroOrden). Si un cliente
@@ -155,13 +155,27 @@ function pagina(doc: PDFKit.PDFDocument, fecha: Date, cliente: OrdenTrabajo['cli
   y += 24;
   // Lo que efectivamente cobra el lavadero: el neto más IVA solo si la venta
   // es del responsable inscripto (empresas) — misma regla que la facturación.
-  const monto = totalDeNeto(calcularCanal({ esEmpresa: cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar, canalManual: t.canalManual }), t.precioNeto);
+  const canal = calcularCanal({ esEmpresa: cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar, canalManual: t.canalManual });
+  const monto = totalDeNeto(canal, t.precioNeto);
   casilla(doc, 'CONTADO', IZQ, y, t.formaPago === 'CONTADO', 130, true);
   casilla(doc, 'CUENTA CORRIENTE :', 300, y, t.formaPago === 'CUENTA_CORRIENTE', 130, true);
   y += 30;
   campo(doc, 'TRANSFERENCIA  $', t.formaPago === 'TRANSFERENCIA' ? pesos(monto) : '', IZQ, y, 260, 100);
   y += 28;
   campo(doc, 'EFECTIVO  $', t.formaPago === 'EFECTIVO' ? pesos(monto) : '', IZQ, y, 260, 100);
+
+  // Responsable inscripto: el importe sale discriminado, con el IVA cargado.
+  // Cuenta corriente: no tiene renglón de monto arriba, se informa el total.
+  if (canal === 'RESP_INSCRIPTO') {
+    y += 28;
+    campo(doc, 'IMPORTE NETO  $', pesos(t.precioNeto), IZQ, y, 260, 100);
+    campo(doc, 'IVA 21%  $', pesos(ivaDeNeto(canal, t.precioNeto)), 300, y, 250, 70);
+    y += 28;
+    campo(doc, 'TOTAL CON IVA  $', pesos(monto), IZQ, y, 260, 100);
+  } else if (t.formaPago === 'CUENTA_CORRIENTE') {
+    y += 28;
+    campo(doc, 'TOTAL  $', pesos(monto), IZQ, y, 260, 100);
+  }
 }
 
 function escribir(doc: PDFKit.PDFDocument, orden: OrdenTrabajo): void {
