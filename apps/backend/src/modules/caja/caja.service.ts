@@ -51,7 +51,7 @@ export async function getSaldoCaja() {
   const [turnos, egresos, manoDeObra, cobros] = await Promise.all([
     prisma.turno.findMany({
       where: { estado: 'COMPLETADO', fecha: { gte: inicial.fecha }, formaPago: { not: 'CUENTA_CORRIENTE' } },
-      select: { precioNeto: true, formaPago: true, facturar: true, vehiculo: { select: { cliente: { select: { esEmpresa: true } } } } },
+      select: { precioNeto: true, formaPago: true, facturar: true, canalManual: true, vehiculo: { select: { cliente: { select: { esEmpresa: true } } } } },
     }),
     prisma.egreso.findMany({ where: { fecha: { gte: inicial.fecha } }, select: { monto: true, medioPago: true } }),
     prisma.manoDeObra.findMany({
@@ -72,7 +72,7 @@ export async function getSaldoCaja() {
   // responsable inscripto (misma regla que cerrarDiario) — Turno.precioNeto
   // es siempre neto, nunca el total cobrado.
   turnos.forEach((t) => {
-    const canal = calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar });
+    const canal = calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar, canalManual: t.canalManual });
     const monto = totalDeNeto(canal, t.precioNeto);
     if (t.formaPago === 'TRANSFERENCIA') cuenta += monto;
     else efectivo += monto; // CONTADO | EFECTIVO

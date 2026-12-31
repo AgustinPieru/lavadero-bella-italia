@@ -64,7 +64,7 @@ export async function computePlanillaMensual(mesInput: string): Promise<Planilla
     let monotributo = 0;
     let riNeto = 0;
     ts.forEach((t) => {
-      const canal = calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar });
+      const canal = calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar, canalManual: t.canalManual });
       if (canal === 'EFECTIVO') efectivo += t.precioNeto;
       else if (canal === 'MONOTRIBUTO') monotributo += t.precioNeto;
       else riNeto += t.precioNeto;

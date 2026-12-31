@@ -12,6 +12,9 @@ import {
   TableRow,
   TableCell,
   Chip,
+  Menu,
+  MenuItem,
+  Tooltip,
   CircularProgress,
   Stack,
 } from '@mui/material';
@@ -32,7 +35,7 @@ import {
   useReabrirTurno,
   useCancelarTurno,
   useTogglePago,
-  useToggleFacturar,
+  useSetCanalFiscal,
   Turno,
   EstadoTurno,
 } from '../api/useTurnos';
@@ -45,7 +48,7 @@ import TurnoStatTiles from '../components/TurnoStatTiles';
 import { isoDate, formatFechaAgenda, formatPesos } from '@/lib/format';
 import { CANAL_LABEL, CANAL_COLOR, calcularCanal } from '@/lib/fiscal';
 
-const canalDe = (t: Turno) => calcularCanal(t.vehiculo.cliente.esEmpresa, t.formaPago, t.facturar);
+const canalDe = (t: Turno) => calcularCanal(t.vehiculo.cliente.esEmpresa, t.formaPago, t.facturar, t.canalManual);
 
 const ESTADO_LABEL: Record<EstadoTurno, string> = {
   RESERVADO: 'Reservado',
@@ -76,7 +79,8 @@ export default function AgendaPage() {
   const reabrir = useReabrirTurno(fecha);
   const cancelar = useCancelarTurno(fecha);
   const togglePago = useTogglePago(fecha);
-  const toggleFacturar = useToggleFacturar(fecha);
+  const setCanalFiscal = useSetCanalFiscal(fecha);
+  const [canalMenu, setCanalMenu] = useState<{ el: HTMLElement; turno: Turno } | null>(null);
   const [completarTurno, setCompletarTurno] = useState<Turno | null>(null);
   const [controlDiarioOpen, setControlDiarioOpen] = useState(false);
   const [facturaDetailId, setFacturaDetailId] = useState<number | undefined>(undefined);
@@ -199,13 +203,24 @@ export default function AgendaPage() {
                             />
                           </TableCell>
                           <TableCell>
-                            <Chip
-                              label={t.facturar ? CANAL_LABEL[canalDe(t)] : 'Sin factura'}
-                              color={t.facturar ? CANAL_COLOR[canalDe(t)] : 'warning'}
-                              size="small"
-                              onClick={() => toggleFacturar.mutate(t.id)}
-                              sx={{ cursor: 'pointer' }}
-                            />
+                            <Tooltip
+                              title={
+                                t.facturaId
+                                  ? 'Ya facturado en el cierre diario'
+                                  : t.canalManual || !t.facturar
+                                    ? 'Elegido a mano — click para cambiar'
+                                    : 'Automático — click para cambiar'
+                              }
+                            >
+                              <Chip
+                                label={t.facturar ? CANAL_LABEL[canalDe(t)] : 'Sin factura'}
+                                color={t.facturar ? CANAL_COLOR[canalDe(t)] : 'warning'}
+                                variant={t.canalManual || !t.facturar ? 'outlined' : 'filled'}
+                                size="small"
+                                onClick={t.facturaId ? undefined : (e) => setCanalMenu({ el: e.currentTarget, turno: t })}
+                                sx={{ cursor: t.facturaId ? 'default' : 'pointer' }}
+                              />
+                            </Tooltip>
                           </TableCell>
                           <TableCell align="right">
                             <IconButton size="small" onClick={() => openEditar(t)} title="Editar">
@@ -237,6 +252,32 @@ export default function AgendaPage() {
           </Card>
         </>
       )}
+
+      <Menu anchorEl={canalMenu?.el} open={!!canalMenu} onClose={() => setCanalMenu(null)}>
+        {(
+          [
+            { canal: null, label: 'Automático (según cliente y forma de pago)' },
+            { canal: 'EFECTIVO', label: 'Efectivo (sin factura)' },
+            { canal: 'MONOTRIBUTO', label: 'Monotributo' },
+            { canal: 'RESP_INSCRIPTO', label: 'Responsable Inscripto (con IVA)' },
+          ] as const
+        ).map((op) => {
+          const t = canalMenu?.turno;
+          const actual = !t ? false : op.canal === null ? !t.canalManual && t.facturar : op.canal === 'EFECTIVO' ? !t.facturar : t.facturar && t.canalManual === op.canal;
+          return (
+            <MenuItem
+              key={op.label}
+              selected={actual}
+              onClick={() => {
+                if (t) setCanalFiscal.mutate({ id: t.id, canal: op.canal });
+                setCanalMenu(null);
+              }}
+            >
+              {op.label}
+            </MenuItem>
+          );
+        })}
+      </Menu>
 
       <CompletarTurnoDialog
         turno={completarTurno}

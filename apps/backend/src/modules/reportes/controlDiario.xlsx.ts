@@ -48,7 +48,7 @@ export async function getControlDiario(fecha: string) {
   ]);
 
   const filas: FilaControl[] = turnos.map((t, i) => {
-    const canal = calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar });
+    const canal = calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar, canalManual: t.canalManual });
     const neto = t.precioNeto;
     const cobrado = totalDeNeto(canal, neto);
     return {

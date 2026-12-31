@@ -14,13 +14,19 @@ export const CANAL_COLOR: Record<CanalFiscal, 'default' | 'info' | 'success'> = 
   RESP_INSCRIPTO: 'success',
 };
 
-// Misma regla que apps/backend/src/lib/fiscal.ts (calcularCanal): empresa →
-// responsable inscripto; particular por transferencia/crédito → monotributo;
-// particular en efectivo/contado → sin factura. `facturar=false` fuerza
-// "sin factura". Solo para mostrar en pantalla — el backend es el que decide.
-export function calcularCanal(esEmpresa: boolean, formaPago: FormaPago, facturar: boolean): CanalFiscal {
+// Misma regla que apps/backend/src/lib/fiscal.ts (calcularCanal): efectivo →
+// sin factura; transferencia → monotributo; cuenta corriente → responsable
+// inscripto (empresa o particular). `facturar=false`
+// fuerza "sin factura". Solo para mostrar en pantalla — el backend es el que decide.
+export function calcularCanal(
+  _esEmpresa: boolean, // ya no influye en la regla; se mantiene por compatibilidad de llamadas
+  formaPago: FormaPago,
+  facturar: boolean,
+  canalManual?: CanalFiscal | null
+): CanalFiscal {
   if (!facturar) return 'EFECTIVO';
-  if (esEmpresa) return 'RESP_INSCRIPTO';
-  if (formaPago === 'TRANSFERENCIA' || formaPago === 'CUENTA_CORRIENTE') return 'MONOTRIBUTO';
-  return 'EFECTIVO';
+  if (canalManual) return canalManual;
+  if (formaPago === 'CONTADO' || formaPago === 'EFECTIVO') return 'EFECTIVO';
+  if (formaPago === 'TRANSFERENCIA') return 'MONOTRIBUTO';
+  return 'RESP_INSCRIPTO';
 }

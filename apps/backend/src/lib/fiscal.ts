@@ -8,20 +8,23 @@ export interface DatosFiscalesTurno {
   formaPago: FormaPago;
   // false = excepción manual "se cobra pero no se emite comprobante".
   facturar: boolean;
+  // Canal elegido a mano para este turno (MONOTRIBUTO / RESP_INSCRIPTO). Pisa la regla automática.
+  canalManual?: CanalFiscal | null;
 }
 
 // Única fuente de verdad de la regla del contador:
-//  - Empresas: SIEMPRE responsable inscripto (neto + IVA 21% discriminado),
-//    sin importar cómo paguen (incluida cuenta corriente).
-//  - Particulares que pagan por transferencia (o a crédito): monotributo,
-//    sin IVA.
-//  - Particulares que pagan en efectivo/contado: sin factura ni IVA.
-// `facturar=false` fuerza EFECTIVO (sin comprobante) como excepción manual.
-export function calcularCanal({ esEmpresa, formaPago, facturar }: DatosFiscalesTurno): CanalFiscal {
+//  - Efectivo/contado: SIEMPRE sin factura ni IVA (también las empresas).
+//  - Transferencia: SIEMPRE monotributo, sin IVA (también las empresas).
+//  - Cuenta corriente: SIEMPRE responsable inscripto (neto + IVA 21%
+//    discriminado), sea empresa o particular.
+// Excepciones manuales: `facturar=false` fuerza EFECTIVO (sin comprobante) y
+// `canalManual` fuerza MONOTRIBUTO o RESP_INSCRIPTO.
+export function calcularCanal({ formaPago, facturar, canalManual }: DatosFiscalesTurno): CanalFiscal {
   if (!facturar) return 'EFECTIVO';
-  if (esEmpresa) return 'RESP_INSCRIPTO';
-  if (formaPago === 'TRANSFERENCIA' || formaPago === 'CUENTA_CORRIENTE') return 'MONOTRIBUTO';
-  return 'EFECTIVO';
+  if (canalManual) return canalManual;
+  if (formaPago === 'CONTADO' || formaPago === 'EFECTIVO') return 'EFECTIVO';
+  if (formaPago === 'TRANSFERENCIA') return 'MONOTRIBUTO';
+  return 'RESP_INSCRIPTO';
 }
 
 export function ivaDeNeto(canal: CanalFiscal, neto: number): number {

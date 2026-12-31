@@ -10,6 +10,7 @@ import {
   cancelarTurno,
   togglePago,
   toggleFacturar,
+  setCanalFiscal,
 } from './turnos.controller';
 
 const router = Router();
@@ -37,5 +38,10 @@ router.patch('/:id/reabrir', reabrirTurno);
 router.patch('/:id/cancelar', cancelarTurno);
 router.patch('/:id/pago', togglePago);
 router.patch('/:id/facturar', toggleFacturar);
+router.patch(
+  '/:id/canal-fiscal',
+  body('canal').optional({ nullable: true }).isIn(['EFECTIVO', 'MONOTRIBUTO', 'RESP_INSCRIPTO']).withMessage('Canal inválido'),
+  setCanalFiscal
+);
 
 export default router;

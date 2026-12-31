@@ -17,6 +17,7 @@ interface TurnoOrden {
   responsable: string | null;
   formaPago: 'CONTADO' | 'TRANSFERENCIA' | 'EFECTIVO' | 'CUENTA_CORRIENTE';
   facturar: boolean;
+  canalManual?: 'EFECTIVO' | 'MONOTRIBUTO' | 'RESP_INSCRIPTO' | null;
   precioNeto: number;
   vehiculo: { marca: string | null; modelo: string | null; patente: string | null };
   servicio: { nombre: string; descripcion: string | null };
@@ -154,7 +155,7 @@ function pagina(doc: PDFKit.PDFDocument, fecha: Date, cliente: OrdenTrabajo['cli
   y += 24;
   // Lo que efectivamente cobra el lavadero: el neto más IVA solo si la venta
   // es del responsable inscripto (empresas) — misma regla que la facturación.
-  const monto = totalDeNeto(calcularCanal({ esEmpresa: cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar }), t.precioNeto);
+  const monto = totalDeNeto(calcularCanal({ esEmpresa: cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar, canalManual: t.canalManual }), t.precioNeto);
   casilla(doc, 'CONTADO', IZQ, y, t.formaPago === 'CONTADO', 130, true);
   casilla(doc, 'CUENTA CORRIENTE :', 300, y, t.formaPago === 'CUENTA_CORRIENTE', 130, true);
   y += 30;

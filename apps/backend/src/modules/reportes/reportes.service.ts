@@ -51,7 +51,7 @@ export async function computeReporte({ desde, hasta }: RangoInput) {
   // criterio que cerrarDiario en facturas.service.ts.
   const ivaTotal = redondear2(
     completados.reduce((a, t) => {
-      const canal = calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar });
+      const canal = calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar, canalManual: t.canalManual });
       return a + ivaDeNeto(canal, t.precioNeto);
     }, 0)
   );

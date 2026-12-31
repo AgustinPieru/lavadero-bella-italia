@@ -221,6 +221,9 @@ model Turno {
   formaPago   FormaPago   @map("forma_pago")
   pagado      Boolean     @default(false)
   facturar    Boolean     @default(true) // false = se cobra pero no se emite comprobante (ver Etapa 3f)
+  // Canal fiscal elegido a mano (MONOTRIBUTO o RESP_INSCRIPTO) que pisa la regla
+  // automática. null = automático. "Efectivo / sin factura" se maneja con facturar=false.
+  canalManual CanalFiscal? @map("canal_manual")
   facturaId   Int?        @map("factura_id") // null hasta el cierre diario que lo factura
   // Número correlativo de orden de trabajo (el "189 a 192" de la planilla
   // mensual del contador). Se asigna en el cierre diario, por hora, a los

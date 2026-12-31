@@ -63,3 +63,16 @@ export const reabrirTurno = makeAction(service.reabrirTurno);
 export const cancelarTurno = makeAction(service.cancelarTurno);
 export const togglePago = makeAction(service.togglePago);
 export const toggleFacturar = makeAction(service.toggleFacturar);
+
+export async function setCanalFiscal(req: AuthRequest, res: Response): Promise<void> {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    res.status(422).json({ error: 'Datos inválidos', code: 'VALIDATION_ERROR', details: errors.array() });
+    return;
+  }
+  try {
+    res.json(await service.setCanalFiscal(parseInt(req.params.id), req.body.canal ?? null));
+  } catch (err: any) {
+    res.status(err.status || 500).json({ error: err.message, code: err.code });
+  }
+}

@@ -51,7 +51,7 @@ export async function cerrarDiario(fecha: string) {
 
   const conCanal = turnos.map((t) => ({
     turno: t,
-    canal: calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar }),
+    canal: calcularCanal({ esEmpresa: t.vehiculo.cliente.esEmpresa, formaPago: t.formaPago, facturar: t.facturar, canalManual: t.canalManual }),
   }));
 
   const grupos = new Map<string, typeof conCanal>();

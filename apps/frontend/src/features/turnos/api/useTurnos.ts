@@ -19,6 +19,7 @@ export interface Turno {
   formaPago: FormaPago;
   pagado: boolean;
   facturar: boolean;
+  canalManual: 'MONOTRIBUTO' | 'RESP_INSCRIPTO' | null; // null = automático
   facturaId: number | null; // null hasta que el cierre diario lo factura
   numeroOrden: number | null; // N° de orden de trabajo, asignado en el cierre diario
   responsable: string | null; // quién hizo el lavado (texto libre, opcional)
@@ -97,6 +98,15 @@ export function useCancelarTurno(fecha: string) {
 }
 export function useTogglePago(fecha: string) {
   return useTurnoAction(fecha, 'pago');
+}
+// canal=null vuelve al cálculo automático.
+export function useSetCanalFiscal(fecha: string) {
+  const invalidate = useInvalidateTurnos(fecha);
+  return useMutation({
+    mutationFn: async ({ id, canal }: { id: number; canal: 'EFECTIVO' | 'MONOTRIBUTO' | 'RESP_INSCRIPTO' | null }) =>
+      (await api.patch<Turno>(`/turnos/${id}/canal-fiscal`, { canal })).data,
+    onSuccess: invalidate,
+  });
 }
 export function useToggleFacturar(fecha: string) {
   return useTurnoAction(fecha, 'facturar');

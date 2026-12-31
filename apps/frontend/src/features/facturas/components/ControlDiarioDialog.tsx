@@ -105,8 +105,8 @@ export default function ControlDiarioDialog({ open, onClose, fecha, fechaDate, t
                     <TableCell align="right">{formatPesos(t.precioNeto)}</TableCell>
                     <TableCell>
                       <Chip
-                        label={t.facturar ? CANAL_LABEL[calcularCanal(t.vehiculo.cliente.esEmpresa, t.formaPago, true)] : 'Sin factura'}
-                        color={t.facturar ? CANAL_COLOR[calcularCanal(t.vehiculo.cliente.esEmpresa, t.formaPago, true)] : 'warning'}
+                        label={t.facturar ? CANAL_LABEL[calcularCanal(t.vehiculo.cliente.esEmpresa, t.formaPago, true, t.canalManual)] : 'Sin factura'}
+                        color={t.facturar ? CANAL_COLOR[calcularCanal(t.vehiculo.cliente.esEmpresa, t.formaPago, true, t.canalManual)] : 'warning'}
                         size="small"
                         onClick={() => toggleFacturar.mutate(t.id)}
                         sx={{ cursor: 'pointer' }}

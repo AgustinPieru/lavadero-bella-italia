@@ -142,6 +142,20 @@ export async function togglePago(id: number) {
   return prisma.turno.update({ where: { id }, data: { pagado: !turno.pagado }, include: TURNO_INCLUDE });
 }
 
+// Cambia el canal fiscal de un turno. canal=null vuelve al automático.
+// No se permite una vez que el turno ya fue facturado en el cierre diario.
+export async function setCanalFiscal(id: number, canal: 'EFECTIVO' | 'MONOTRIBUTO' | 'RESP_INSCRIPTO' | null) {
+  const turno = await findOrThrow(id);
+  if (turno.facturaId) {
+    throw { status: 409, message: 'El turno ya está facturado en un cierre diario; no se puede cambiar el canal', code: 'YA_FACTURADO' };
+  }
+  const data =
+    canal === null ? { canalManual: null, facturar: true }
+    : canal === 'EFECTIVO' ? { canalManual: null, facturar: false }
+    : { canalManual: canal, facturar: true };
+  return prisma.turno.update({ where: { id }, data, include: TURNO_INCLUDE });
+}
+
 export async function toggleFacturar(id: number) {
   const turno = await findOrThrow(id);
   return prisma.turno.update({ where: { id }, data: { facturar: !turno.facturar }, include: TURNO_INCLUDE });
