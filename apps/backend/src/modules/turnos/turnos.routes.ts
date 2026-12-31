@@ -23,7 +23,7 @@ const turnoValidators = [
   body('vehiculoId').isInt().withMessage('Vehículo requerido'),
   body('servicioId').isInt().withMessage('Servicio requerido'),
   body('formaPago').isIn(['CONTADO', 'TRANSFERENCIA', 'EFECTIVO', 'CUENTA_CORRIENTE']).withMessage('Forma de pago inválida'),
-  body('responsable').optional({ nullable: true }).isString().isLength({ max: 120 }).withMessage('Responsable inválido'),
+  body('responsable').optional({ nullable: true }).isString().isLength({ max: 250 }).withMessage('Responsable inválido'),
 ];
 
 router.get('/', getTurnosDelDia);
@@ -31,7 +31,7 @@ router.post('/', [...turnoValidators, body('fecha').trim().notEmpty().withMessag
 router.put('/:id', turnoValidators, updateTurno);
 router.patch(
   '/:id/completar',
-  body('responsable').optional({ nullable: true }).isString().isLength({ max: 120 }).withMessage('Responsable inválido'),
+  body('responsable').optional({ nullable: true }).isString().isLength({ max: 250 }).withMessage('Responsable inválido'),
   completarTurno
 );
 router.patch('/:id/reabrir', reabrirTurno);

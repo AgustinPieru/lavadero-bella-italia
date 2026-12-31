@@ -28,6 +28,7 @@ import {
   Cancel as CancelIcon,
   ReceiptLong as ReceiptLongIcon,
   Download as DownloadIcon,
+  AccessTime as AccessTimeIcon,
 } from '@mui/icons-material';
 import {
   useTurnosDelDia,
@@ -43,6 +44,8 @@ import ControlDiarioDialog from '@/features/facturas/components/ControlDiarioDia
 import FacturaDetailDialog from '@/features/facturas/components/FacturaDetailDialog';
 import TurnoFormDialog from '../components/TurnoFormDialog';
 import { useDescargarControlDiarioXlsx } from '@/features/reportes/api/useReportes';
+import { separarOperarios } from '@/lib/operarios';
+import JornadaDialog from '../components/JornadaDialog';
 import CompletarTurnoDialog from '../components/CompletarTurnoDialog';
 import TurnoStatTiles from '../components/TurnoStatTiles';
 import { isoDate, formatFechaAgenda, formatPesos } from '@/lib/format';
@@ -83,6 +86,7 @@ export default function AgendaPage() {
   const [canalMenu, setCanalMenu] = useState<{ el: HTMLElement; turno: Turno } | null>(null);
   const [completarTurno, setCompletarTurno] = useState<Turno | null>(null);
   const [controlDiarioOpen, setControlDiarioOpen] = useState(false);
+  const [jornadaOpen, setJornadaOpen] = useState(false);
   const [facturaDetailId, setFacturaDetailId] = useState<number | undefined>(undefined);
 
   const openNuevo = () => {
@@ -117,6 +121,9 @@ export default function AgendaPage() {
           </Stack>
         </Box>
         <Stack direction="row" spacing={1}>
+          <Button variant="outlined" startIcon={<AccessTimeIcon />} onClick={() => setJornadaOpen(true)}>
+            Horarios del día
+          </Button>
           <Button variant="outlined" startIcon={<DownloadIcon />} onClick={() => descargarControl.mutate(fecha)} disabled={descargarControl.isPending}>
             Planilla diaria
           </Button>
@@ -278,6 +285,14 @@ export default function AgendaPage() {
           );
         })}
       </Menu>
+
+      <JornadaDialog
+        open={jornadaOpen}
+        onClose={() => setJornadaOpen(false)}
+        fecha={fecha}
+        fechaLabel={formatFechaAgenda(fechaDate)}
+        sugeridos={[...new Set((turnos ?? []).flatMap((t) => separarOperarios(t.responsable)))]}
+      />
 
       <CompletarTurnoDialog
         turno={completarTurno}

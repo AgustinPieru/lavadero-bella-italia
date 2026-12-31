@@ -507,3 +507,19 @@ model Resena {
 
   @@map("resenas")
 }
+
+// Quién trabajó cada día y en qué horario (cada operario puede tener un
+// horario distinto). Alimenta la planilla de control diario, que el dueño usa
+// para calcular el pago de los operarios. Responsable y operario son lo mismo.
+model JornadaOperario {
+  id          Int      @id @default(autoincrement())
+  fecha       DateTime @db.Date
+  nombre      String
+  horaIngreso String?  @map("hora_ingreso") // 'HH:MM'
+  horaSalida  String?  @map("hora_salida") // 'HH:MM'
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([fecha, nombre])
+  @@index([fecha])
+  @@map("jornada_operarios")
+}

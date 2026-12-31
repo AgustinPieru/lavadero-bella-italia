@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useJornada } from '../api/useJornada';
+import OperariosField from './OperariosField';
+import { separarOperarios, trabajaA, unirOperarios } from '@/lib/operarios';
 import {
   Dialog,
   DialogTitle,
@@ -53,7 +56,10 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
   const [formaPago, setFormaPago] = useState<FormaPago>('CONTADO');
   const [pagado, setPagado] = useState(false);
   const [facturar, setFacturar] = useState(true);
-  const [responsable, setResponsable] = useState('');
+  const [responsable, setResponsable] = useState<string[]>([]);
+  const { data: jornada } = useJornada(fecha, open);
+  const nombresDia = (jornada?.operarios ?? []).map((o) => o.nombre);
+  const [responsableEditado, setResponsableEditado] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [nuevoVehiculoOpen, setNuevoVehiculoOpen] = useState(false);
   const [error, setError] = useState('');
@@ -92,7 +98,7 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
       setFormaPago(turno.formaPago);
       setPagado(turno.pagado);
       setFacturar(turno.facturar);
-      setResponsable(turno.responsable ?? '');
+      setResponsable(separarOperarios(turno.responsable));
     } else {
       setClienteId('');
       setVehiculoId('');
@@ -102,8 +108,19 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
       setFormaPago('CONTADO');
       setPagado(false);
       setFacturar(true);
-      setResponsable('');
+      setResponsable([]);
     }
+  }, [open, turno]);
+
+  // Alta de turno: se propone el responsable de la jornada del día (si ya lo cargaron).
+  useEffect(() => {
+    if (!open || turno || responsableEditado) return;
+    setResponsable((jornada?.operarios ?? []).filter((o) => trabajaA(o, hora)).map((o) => o.nombre));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, turno, jornada, hora]);
+
+  useEffect(() => {
+    if (open) setResponsableEditado(false);
   }, [open, turno]);
 
   const handleClienteChange = (value: string) => {
@@ -141,7 +158,7 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
       formaPago,
       pagado,
       facturar,
-      responsable: responsable.trim(),
+      responsable: unirOperarios(responsable),
     };
     try {
       if (vehiculoSeleccionado && !patenteBloqueada) {
@@ -283,15 +300,14 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
               ))}
             </TextField>
 
-            <TextField
-              label="Responsable del servicio"
-              placeholder="Apellido y nombre (opcional)"
-              helperText="Quién hace el lavado. Sale impreso en la orden de trabajo; también se puede cargar al completar el turno."
+            <OperariosField
               value={responsable}
-              onChange={(e) => setResponsable(e.target.value)}
-              inputProps={{ maxLength: 120 }}
-              InputLabelProps={{ shrink: true }}
-              fullWidth
+              onChange={(v) => {
+                setResponsableEditado(true);
+                setResponsable(v);
+              }}
+              options={nombresDia}
+              helperText="Quién hace el lavado (podés elegir varios). Se propone quien esté trabajando a esa hora según “Horarios del día”. Sale impreso en la orden de trabajo."
             />
 
             <TextField select label="Estado de pago" value={pagado ? 'si' : 'no'} onChange={(e) => setPagado(e.target.value === 'si')} fullWidth>
@@ -304,7 +320,7 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
               <MenuItem value="no">Sin comprobante (excepción)</MenuItem>
             </TextField>
             <Typography variant="caption" color="text.secondary" mt={-1.5}>
-              Automática: empresas → responsable inscripto (con IVA); particulares por transferencia → monotributo; efectivo → sin factura.
+              Automática: efectivo → sin factura; transferencia → monotributo; cuenta corriente → responsable inscripto (con IVA).
             </Typography>
           </Stack>
         </DialogContent>

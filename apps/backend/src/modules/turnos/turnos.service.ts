@@ -1,3 +1,4 @@
+import { trabajaA, unirOperarios } from '../../lib/operarios';
 import prisma from '../../lib/prisma';
 import { Linea, FormaPago } from '@prisma/client';
 import { generarResenaToken, enviarEncuestaResena } from '../../lib/whatsapp/notificaciones';
@@ -57,11 +58,20 @@ export interface CreateTurnoInput {
   responsable?: string | null;
 }
 
+// Si el turno no trae responsable, se usan los operarios de la jornada del día
+// que estén trabajando a la hora del turno ("Horarios del día").
+async function responsablePorDefecto(fecha: Date, hora: string): Promise<string | null> {
+  const ops = await prisma.jornadaOperario.findMany({ where: { fecha }, orderBy: { id: 'asc' } });
+  return unirOperarios(ops.filter((o) => trabajaA(o, hora)).map((o) => o.nombre)) || null;
+}
+
 export async function createTurno(data: CreateTurnoInput) {
   const precioNeto = await calcularPrecioNeto(data.vehiculoId, data.servicioId);
+  const fechaTurno = parseFecha(data.fecha);
+  const responsable = limpiarResponsable(data.responsable) ?? (await responsablePorDefecto(fechaTurno, data.hora));
   return prisma.turno.create({
     data: {
-      fecha: parseFecha(data.fecha),
+      fecha: fechaTurno,
       hora: data.hora,
       linea: data.linea,
       vehiculoId: data.vehiculoId,
@@ -70,7 +80,7 @@ export async function createTurno(data: CreateTurnoInput) {
       formaPago: data.formaPago,
       pagado: data.pagado ?? false,
       facturar: data.facturar ?? true,
-      responsable: limpiarResponsable(data.responsable),
+      responsable,
     },
     include: TURNO_INCLUDE,
   });
@@ -114,9 +124,11 @@ export async function completarTurno(id: number, responsable?: string | null) {
   // El token de encuesta se genera una sola vez: si el turno se reabre y se
   // vuelve a completar, el link ya enviado por WhatsApp sigue sirviendo.
   const resenaToken = actual.resenaToken ?? generarResenaToken();
+  let nuevoResponsable = limpiarResponsable(responsable);
+  if (!nuevoResponsable && !actual.responsable) nuevoResponsable = await responsablePorDefecto(actual.fecha, actual.hora);
   const turno = await prisma.turno.update({
     where: { id },
-    data: { estado: 'COMPLETADO', resenaToken, responsable: limpiarResponsable(responsable) },
+    data: { estado: 'COMPLETADO', resenaToken, responsable: nuevoResponsable },
     include: TURNO_INCLUDE,
   });
 

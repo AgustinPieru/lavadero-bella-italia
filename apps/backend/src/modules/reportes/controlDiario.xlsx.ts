@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import prisma from '../../lib/prisma';
 import { parseFecha } from '../../lib/periodo';
 import { calcularCanal, ivaDeNeto, totalDeNeto } from '../../lib/fiscal';
+import { OperarioJornada, separarOperarios } from '../../lib/operarios';
 import { redondear2 } from '../../lib/money';
 
 const PESOS = '"$" #,##0.00;-"$" #,##0.00;"$" "-"';
@@ -38,13 +39,14 @@ function ddmmyyyy(d: Date): string {
 // regla fiscal que el cierre diario (ver lib/fiscal.ts).
 export async function getControlDiario(fecha: string) {
   const fechaDate = parseFecha(fecha);
-  const [turnos, horario] = await Promise.all([
+  const [turnos, horario, jornadaOps] = await Promise.all([
     prisma.turno.findMany({
       where: { fecha: fechaDate, estado: 'COMPLETADO' },
       include: { vehiculo: { include: { cliente: true } }, servicio: true },
       orderBy: [{ hora: 'asc' }, { id: 'asc' }],
     }),
     prisma.horarioDia.findUnique({ where: { diaSemana: fechaDate.getUTCDay() } }),
+    prisma.jornadaOperario.findMany({ where: { fecha: fechaDate }, orderBy: [{ horaIngreso: 'asc' }, { id: 'asc' }] }),
   ]);
 
   const filas: FilaControl[] = turnos.map((t, i) => {
@@ -69,10 +71,13 @@ export async function getControlDiario(fecha: string) {
     };
   });
 
-  // Quiénes trabajaron ese día, tomados del "responsable del servicio" de
-  // cada turno (sin repetir), para precargar la sección OPERARIOS.
-  const operarios = [...new Set(turnos.map((t) => t.responsable?.trim()).filter((r): r is string => !!r))];
-
+  // Operarios del día con su horario (cargados en "Horarios del día"). Si no hay,
+  // se precargan con el "responsable del servicio" de cada turno, sin horario.
+  const deTurnos = [...new Set(turnos.flatMap((t) => separarOperarios(t.responsable)))];
+  const operarios: OperarioJornada[] =
+    jornadaOps.length > 0
+      ? jornadaOps.map((o) => ({ nombre: o.nombre, horaIngreso: o.horaIngreso, horaSalida: o.horaSalida }))
+      : deTurnos.map((nombre) => ({ nombre, horaIngreso: null, horaSalida: null }));
   return {
     fecha: fechaDate,
     horario: horario?.abierto ? `${horario.desde} a ${horario.hasta}` : '',
@@ -115,27 +120,40 @@ export async function generarControlDiarioXlsx(fecha: string): Promise<Buffer> {
   texto('D5', horario, { size: 11 });
   for (const a of ['D5', 'E5', 'F5']) punteado(a);
 
-  // Ingreso / salida (filas 7-8)
+  // Ingreso / salida: una fila por operario (cada uno puede tener un horario distinto).
+  // Responsable y operario son lo mismo. Sin horario cargado, la hora queda en blanco para completar a mano.
   ws.mergeCells('C7:D7');
   ws.mergeCells('E7:F7');
   texto('C7', 'INGRESO', { bold: true, underline: true, align: 'center' });
   texto('E7', 'SALIDA', { bold: true, underline: true, align: 'center' });
+  ws.mergeCells('A8:B8');
+  texto('A8', 'RESPONSABLE / OPERARIO', { bold: true, underline: true, align: 'center' });
   (['C8', 'D8', 'E8', 'F8'] as const).forEach((a, i) => texto(a, i % 2 === 0 ? 'FIRMA' : 'HORA', { align: 'center' }));
   for (const a of ['C7', 'D7', 'E7', 'F7', 'C8', 'D8', 'E8', 'F8']) {
-    ws.getCell(a).border = { top: a.endsWith('7') ? MEDIO : FINO, bottom: a.endsWith('8') ? MEDIO : FINO, left: a === 'C7' || a === 'C8' || a === 'E7' || a === 'E8' ? MEDIO : FINO, right: a === 'D7' || a === 'D8' || a === 'F7' || a === 'F8' ? MEDIO : FINO };
+    ws.getCell(a).border = { top: a.endsWith('7') ? MEDIO : FINO, bottom: FINO, left: a === 'C7' || a === 'C8' || a === 'E7' || a === 'E8' ? MEDIO : FINO, right: a === 'D7' || a === 'D8' || a === 'F7' || a === 'F8' ? MEDIO : FINO };
+  }
+  const filasOperarios = Math.max(8, operarios.length);
+  for (let i = 0; i < filasOperarios; i++) {
+    const r = 9 + i;
+    const ultimaFila = i === filasOperarios - 1;
+    const o = operarios[i];
+    ws.mergeCells(`A${r}:B${r}`);
+    texto(`A${r}`, o?.nombre ?? '', { size: 10 });
+    texto(`D${r}`, o?.horaIngreso ?? '', { size: 10, align: 'center' });
+    texto(`F${r}`, o?.horaSalida ?? '', { size: 10, align: 'center' });
+    for (const col of ['A', 'B', 'C', 'D', 'E', 'F']) {
+      ws.getCell(`${col}${r}`).border = {
+        top: FINO,
+        bottom: ultimaFila ? MEDIO : FINO,
+        left: col === 'A' || col === 'C' || col === 'E' ? MEDIO : FINO,
+        right: col === 'B' || col === 'D' || col === 'F' ? MEDIO : FINO,
+      };
+    }
   }
 
-  // Responsable (a mano) y operarios (precargados con los responsables de los turnos del día)
-  texto('A9', 'RESPONSABLE', { bold: true, underline: true });
-  for (const r of [11, 13]) for (const c of ['A', 'B', 'C', 'D', 'E', 'F']) punteado(`${c}${r}`);
-  texto('A14', 'OPERARIOS', { bold: true, underline: true });
-  const slots = ['A16', 'B16', 'A18', 'B18'];
-  slots.forEach((a, i) => texto(a, operarios[i] ?? '', { size: 10 }));
-  for (const r of [16, 18]) for (const c of ['A', 'B', 'C', 'D', 'E', 'F']) punteado(`${c}${r}`);
-
   // Tabla principal
-  const filaForma = 20; // FORMA PAGO / FACTURACION
-  const filaHead = 21;
+  const filaForma = Math.max(20, 9 + filasOperarios + 2); // FORMA PAGO / FACTURACION
+  const filaHead = filaForma + 1;
   ws.mergeCells(`I${filaForma}:K${filaForma}`);
   ws.mergeCells(`M${filaForma}:P${filaForma}`);
   texto(`I${filaForma}`, 'FORMA PAGO', { bold: true, align: 'center' });
