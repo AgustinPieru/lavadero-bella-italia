@@ -307,28 +307,33 @@ export default function ReportesPage() {
           <Card sx={{ mb: 3 }}>
             <CardContent>
               <Typography variant="h6" fontWeight={700} mb={1}>
-                Top empresas
+                Clientes
+              </Typography>
+              <Typography variant="body2" color="text.secondary" mb={1}>
+                Empresas y particulares, ordenados por monto del período.
               </Typography>
               <Box sx={{ overflowX: 'auto' }}>
                 <Table size="small">
                   <TableHead>
                     <TableRow>
-                      <TableCell>Empresa</TableCell>
+                      <TableCell>Cliente</TableCell>
+                      <TableCell>Tipo</TableCell>
                       <TableCell align="right">Lavados</TableCell>
                       <TableCell align="right">Monto</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {r.topEmpresas.length === 0 ? (
+                    {r.topClientes.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={3} sx={{ color: 'text.secondary' }}>
-                          Sin lavados de empresas en este período
+                        <TableCell colSpan={4} sx={{ color: 'text.secondary' }}>
+                          Sin lavados en este período
                         </TableCell>
                       </TableRow>
                     ) : (
-                      r.topEmpresas.map((e) => (
-                        <TableRow key={e.nombre}>
+                      r.topClientes.map((e, i) => (
+                        <TableRow key={`${e.nombre}-${i}`}>
                           <TableCell>{e.nombre}</TableCell>
+                          <TableCell>{e.esEmpresa ? 'Empresa' : 'Particular'}</TableCell>
                           <TableCell align="right">{e.lavados}</TableCell>
                           <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
                             {formatPesos(e.monto)}

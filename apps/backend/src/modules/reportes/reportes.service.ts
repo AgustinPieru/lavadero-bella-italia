@@ -68,18 +68,16 @@ export async function computeReporte({ desde, hasta }: RangoInput) {
     porFormaPago[t.formaPago].monto += t.precioNeto;
   });
 
-  const porEmpresa: Record<string, { lavados: number; monto: number }> = {};
+  // Ranking de clientes (empresas y particulares), por cliente y no por nombre.
+  const porCliente = new Map<number, { nombre: string; esEmpresa: boolean; lavados: number; monto: number }>();
   completados.forEach((t) => {
-    if (!t.vehiculo.cliente.esEmpresa) return;
-    const nombre = t.vehiculo.cliente.denominacion;
-    if (!porEmpresa[nombre]) porEmpresa[nombre] = { lavados: 0, monto: 0 };
-    porEmpresa[nombre].lavados++;
-    porEmpresa[nombre].monto += t.precioNeto;
+    const c = t.vehiculo.cliente;
+    const acc = porCliente.get(c.id) ?? { nombre: c.denominacion, esEmpresa: c.esEmpresa, lavados: 0, monto: 0 };
+    acc.lavados++;
+    acc.monto += t.precioNeto;
+    porCliente.set(c.id, acc);
   });
-  const topEmpresas = Object.entries(porEmpresa)
-    .map(([nombre, v]) => ({ nombre, ...v }))
-    .sort((a, b) => b.monto - a.monto)
-    .slice(0, 5);
+  const topClientes = [...porCliente.values()].map((c) => ({ ...c, monto: redondear2(c.monto) })).sort((a, b) => b.monto - a.monto);
 
   const camiones = noCancelados.filter((t) => t.vehiculo.tipo === 'CAMION').length;
   const autos = noCancelados.filter((t) => t.vehiculo.tipo === 'AUTO').length;
@@ -99,7 +97,7 @@ export async function computeReporte({ desde, hasta }: RangoInput) {
     gastosTotal,
     egresosPorImputacion,
     porFormaPago,
-    topEmpresas,
+    topClientes,
     camiones,
     autos,
     totalCount: turnos.length,

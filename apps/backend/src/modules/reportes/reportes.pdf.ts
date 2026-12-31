@@ -107,13 +107,13 @@ export async function generarReportePdf(res: Response, rango: RangoInput): Promi
     [250, 150]
   );
 
-  doc.font('Helvetica-Bold').fontSize(13).text('Top empresas');
+  doc.font('Helvetica-Bold').fontSize(13).text('Clientes (empresas y particulares)');
   doc.moveDown(0.3);
   tabla(
     doc,
-    ['Empresa', 'Lavados', 'Monto'],
-    r.topEmpresas.map((e) => [e.nombre, String(e.lavados), pesos(e.monto)]),
-    [250, 100, 150]
+    ['Cliente', 'Tipo', 'Lavados', 'Monto'],
+    r.topClientes.map((e) => [e.nombre, e.esEmpresa ? 'Empresa' : 'Particular', String(e.lavados), pesos(e.monto)]),
+    [210, 80, 80, 130]
   );
 
   doc.fontSize(8).fillColor('#999999').text('Este reporte se generó automáticamente con los turnos, egresos y mano de obra cargados en el sistema para el período elegido.');

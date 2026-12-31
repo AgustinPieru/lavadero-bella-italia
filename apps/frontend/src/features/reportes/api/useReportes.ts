@@ -11,7 +11,7 @@ export interface Reporte {
   gastosTotal: number;
   egresosPorImputacion: Record<string, number>;
   porFormaPago: Record<string, { cantidad: number; monto: number }>;
-  topEmpresas: { nombre: string; lavados: number; monto: number }[];
+  topClientes: { nombre: string; esEmpresa: boolean; lavados: number; monto: number }[];
   camiones: number;
   autos: number;
   totalCount: number;
