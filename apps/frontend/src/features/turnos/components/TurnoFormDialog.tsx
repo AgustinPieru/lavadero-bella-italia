@@ -21,7 +21,7 @@ import VehiculoFormDialog from '@/features/clientes/components/VehiculoFormDialo
 import ClienteFormDialog from '@/features/clientes/components/ClienteFormDialog';
 import { useServicios } from '@/features/servicios/api/useServicios';
 import { useCreateTurno, useUpdateTurno, Turno, Linea, FormaPago } from '../api/useTurnos';
-import { HORAS_AGENDA } from '@/lib/timeSlots';
+import { HORAS_AGENDA, horaInicialAgenda } from '@/lib/timeSlots';
 import { formatPesos } from '@/lib/format';
 
 const NUEVO_CLIENTE = '__nuevo__';
@@ -51,7 +51,7 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
   const [vehiculoId, setVehiculoId] = useState<number | ''>('');
   const [patente, setPatente] = useState('');
   const [servicioId, setServicioId] = useState<number | ''>('');
-  const [hora, setHora] = useState(HORAS_AGENDA[0]);
+  const [hora, setHora] = useState(() => horaInicialAgenda(fecha));
   const [linea, setLinea] = useState<Linea>('A');
   const [formaPago, setFormaPago] = useState<FormaPago>('CONTADO');
   const [pagado, setPagado] = useState(false);
@@ -103,14 +103,14 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
       setClienteId('');
       setVehiculoId('');
       setServicioId('');
-      setHora(HORAS_AGENDA[0]);
+      setHora(horaInicialAgenda(fecha));
       setLinea('A');
       setFormaPago('CONTADO');
       setPagado(false);
       setFacturar(true);
       setResponsable([]);
     }
-  }, [open, turno]);
+  }, [open, turno, fecha]);
 
   // Alta de turno: se propone el responsable de la jornada del día (si ya lo cargaron).
   useEffect(() => {
@@ -307,7 +307,13 @@ export default function TurnoFormDialog({ open, onClose, fecha, turno }: Props) 
                 setResponsable(v);
               }}
               options={nombresDia}
-              helperText="Quién hace el lavado (podés elegir varios). Se propone quien esté trabajando a esa hora según “Horarios del día”. Sale impreso en la orden de trabajo."
+              helperText={
+                !turno && !responsableEditado && responsable.length === 0
+                  ? nombresDia.length === 0
+                    ? `No hay operarios cargados para este día. Cargalos en “Horarios del día” y se proponen solos. (Podés elegir varios.)`
+                    : `Nadie figura trabajando a las ${hora} según “Horarios del día”. Elegí uno a mano o cambiá la hora.`
+                  : 'Quién hace el lavado (podés elegir varios). Se propone quien esté trabajando a esa hora según “Horarios del día”. Sale impreso en la orden de trabajo.'
+              }
             />
 
             <TextField select label="Estado de pago" value={pagado ? 'si' : 'no'} onChange={(e) => setPagado(e.target.value === 'si')} fullWidth>

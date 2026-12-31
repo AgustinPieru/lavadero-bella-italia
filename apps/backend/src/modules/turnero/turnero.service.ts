@@ -1,7 +1,7 @@
 import prisma from '../../lib/prisma';
 import { VehiculoTipo, FormaPago } from '@prisma/client';
 import { generateSlots, modoBloqueaVehiculo } from '../../lib/slots';
-import { calcularPrecioNeto } from '../turnos/turnos.service';
+import { calcularPrecioNeto, responsablePorDefecto } from '../turnos/turnos.service';
 import { enviarConfirmacionTurno } from '../../lib/whatsapp/notificaciones';
 
 function parseFecha(fecha: string): Date {
@@ -146,15 +146,18 @@ export async function reservarTurno(input: ReservarTurnoInput) {
 
   const precioNeto = await calcularPrecioNeto(vehiculo.id, servicio.id);
 
+  const fechaTurno = parseFecha(input.fecha);
   const turno = await prisma.turno.create({
     data: {
-      fecha: parseFecha(input.fecha),
+      fecha: fechaTurno,
       hora: input.hora,
       linea: slot.linea,
       vehiculoId: vehiculo.id,
       servicioId: servicio.id,
       precioNeto,
       formaPago: input.formaPago,
+      // Se asigna el operario que trabaja a esa hora (según "Horarios del día"), si ya está cargado.
+      responsable: await responsablePorDefecto(fechaTurno, input.hora),
     },
     include: TURNO_INCLUDE,
   });

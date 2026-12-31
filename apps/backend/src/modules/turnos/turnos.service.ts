@@ -60,7 +60,7 @@ export interface CreateTurnoInput {
 
 // Si el turno no trae responsable, se usan los operarios de la jornada del día
 // que estén trabajando a la hora del turno ("Horarios del día").
-async function responsablePorDefecto(fecha: Date, hora: string): Promise<string | null> {
+export async function responsablePorDefecto(fecha: Date, hora: string): Promise<string | null> {
   const ops = await prisma.jornadaOperario.findMany({ where: { fecha }, orderBy: { id: 'asc' } });
   return unirOperarios(ops.filter((o) => trabajaA(o, hora)).map((o) => o.nombre)) || null;
 }

@@ -21,6 +21,6 @@ export interface OperarioJornada {
 // asume que sí (no hay con qué descartarlo).
 export function trabajaA(op: OperarioJornada, hora: string): boolean {
   if (op.horaIngreso && hora < op.horaIngreso) return false;
-  if (op.horaSalida && hora > op.horaSalida) return false;
+  if (op.horaSalida && hora >= op.horaSalida) return false; // a la hora de salida ya no está
   return true;
 }
