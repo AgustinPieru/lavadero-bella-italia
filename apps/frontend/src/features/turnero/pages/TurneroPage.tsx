@@ -91,6 +91,8 @@ interface BookingState {
   denominacion: string;
   telefono: string;
   cuit: string;
+  direccion: string;
+  email: string;
   marca: string;
   modelo: string;
   patente: string;
@@ -106,6 +108,8 @@ const BOOKING_INICIAL: BookingState = {
   denominacion: "",
   telefono: "",
   cuit: "",
+  direccion: "",
+  email: "",
   marca: "",
   modelo: "",
   patente: "",
@@ -124,6 +128,8 @@ type ClienteGuardado = Pick<
   | "denominacion"
   | "telefono"
   | "cuit"
+  | "direccion"
+  | "email"
   | "marca"
   | "modelo"
   | "patente"
@@ -258,6 +264,8 @@ export default function TurneroPage() {
       denominacion: booking.denominacion.trim(),
       telefono: booking.telefono.trim(),
       cuit: booking.cuit.trim(),
+      direccion: booking.direccion.trim(),
+      email: booking.email.trim(),
       marca: booking.marca.trim(),
       modelo: booking.modelo.trim(),
       patente: booking.patente.trim(),
@@ -273,6 +281,8 @@ export default function TurneroPage() {
       denominacion: booking.denominacion.trim(),
       telefono: booking.telefono.trim(),
       cuit: booking.cuit.trim() || undefined,
+      direccion: booking.direccion.trim() || undefined,
+      email: booking.email.trim() || undefined,
       marca: booking.marca.trim() || undefined,
       modelo: booking.modelo.trim() || undefined,
       patente: booking.patente.trim(),
@@ -642,6 +652,24 @@ export default function TurneroPage() {
                     value={booking.telefono}
                     onChange={(e) =>
                       setBooking((b) => ({ ...b, telefono: e.target.value }))
+                    }
+                    fullWidth
+                  />
+                  <TextField
+                    label="Dirección (opcional)"
+                    value={booking.direccion}
+                    onChange={(e) =>
+                      setBooking((b) => ({ ...b, direccion: e.target.value }))
+                    }
+                    inputProps={{ maxLength: 200 }}
+                    fullWidth
+                  />
+                  <TextField
+                    label="Correo electrónico (opcional)"
+                    type="email"
+                    value={booking.email}
+                    onChange={(e) =>
+                      setBooking((b) => ({ ...b, email: e.target.value }))
                     }
                     fullWidth
                   />

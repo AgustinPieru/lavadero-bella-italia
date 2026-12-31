@@ -20,6 +20,8 @@ router.post(
     body('hora').trim().notEmpty().withMessage('Hora requerida'),
     body('denominacion').trim().notEmpty().withMessage('Denominación requerida'),
     body('telefono').trim().notEmpty().withMessage('Teléfono requerido'),
+    body('direccion').optional({ values: 'falsy' }).isString().isLength({ max: 200 }).withMessage('Dirección inválida'),
+    body('email').optional({ values: 'falsy' }).isEmail().withMessage('Correo inválido'),
     body('patente').trim().notEmpty().withMessage('Patente requerida'),
     body('formaPago').isIn(['CONTADO', 'TRANSFERENCIA', 'EFECTIVO', 'CUENTA_CORRIENTE']).withMessage('Forma de pago inválida'),
     body('empresaId').optional({ values: 'null' }).isInt().withMessage('Empresa inválida'),

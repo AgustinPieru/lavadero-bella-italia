@@ -70,6 +70,8 @@ export interface ReservarTurnoInput {
   denominacion: string;
   telefono: string;
   cuit?: string;
+  direccion?: string;
+  email?: string;
   marca?: string;
   modelo?: string;
   patente: string;
@@ -112,13 +114,14 @@ export async function reservarTurno(input: ReservarTurnoInput) {
       clienteId = (
         await prisma.cliente.update({
           where: { id: existente.id },
-          data: { denominacion: input.denominacion, cuit: input.cuit },
+          // Solo se pisan dirección/correo/CUIT si el cliente los tipeó (no se borran con vacíos).
+          data: { denominacion: input.denominacion, cuit: input.cuit || undefined, direccion: input.direccion || undefined, email: input.email || undefined },
         })
       ).id;
     } else {
       clienteId = (
         await prisma.cliente.create({
-          data: { denominacion: input.denominacion, telefono: input.telefono, cuit: input.cuit },
+          data: { denominacion: input.denominacion, telefono: input.telefono, cuit: input.cuit || undefined, direccion: input.direccion || undefined, email: input.email || undefined },
         })
       ).id;
     }

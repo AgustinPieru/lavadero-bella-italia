@@ -38,6 +38,8 @@ export interface ReservarTurnoInput {
   denominacion: string;
   telefono: string;
   cuit?: string;
+  direccion?: string;
+  email?: string;
   marca?: string;
   modelo?: string;
   patente: string;
