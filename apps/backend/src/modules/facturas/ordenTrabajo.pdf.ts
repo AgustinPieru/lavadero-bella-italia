@@ -51,21 +51,6 @@ function fechaCorta(d: Date): string {
   return d.toLocaleDateString('es-AR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-// Qué casillas de "servicios solicitados" corresponden a un servicio del
-// catálogo. "Lavado completo" = exterior + interior; lo que el formulario no
-// tiene como casilla (ej. chasis) va a "Otros - detallar".
-export function serviciosDeTurno(s: { nombre: string; descripcion: string | null }) {
-  const nombre = s.nombre.toLowerCase();
-  const descripcion = (s.descripcion ?? '').toLowerCase();
-  const completo = nombre.includes('completo');
-  const exterior = completo || nombre.includes('exterior');
-  const interior = completo || nombre.includes('interior');
-  let otros = '';
-  if (!exterior && !interior) otros = s.nombre;
-  else if (completo && descripcion.includes('chasis')) otros = 'Lavado de chasis';
-  return { exterior, interior, otros };
-}
-
 // pdfkit calcula mal el subrayado nativo cuando lineBreak es false, así que
 // se dibuja a mano debajo del texto.
 function subrayado(doc: PDFKit.PDFDocument, texto: string, x: number, y: number, size: number): void {
@@ -93,6 +78,12 @@ function casilla(doc: PDFKit.PDFDocument, label: string, x: number, y: number, m
   const bx = x + anchoLabel;
   doc.save().lineWidth(1.2).rect(bx, y - 1, 70, 18).stroke('black').restore();
   if (marcada) doc.font('Helvetica-Bold').fontSize(14).text('X', bx, y + 1, { width: 70, align: 'center', lineBreak: false });
+}
+
+// Texto libre en dos renglones punteados (si no entra, se corta con "...").
+function detalle(doc: PDFKit.PDFDocument, valor: string, x: number, y: number, ancho: number): void {
+  if (valor) doc.font('Helvetica').fontSize(9.5).fillColor('black').text(valor, x + 2, y - 1, { width: ancho - 4, height: 32, lineGap: 7, ellipsis: true });
+  for (const dy of [10, 30]) doc.save().lineWidth(0.6).dash(1, { space: 2 }).moveTo(x, y + dy).lineTo(x + ancho, y + dy).stroke('#444444').undash().restore();
 }
 
 function pagina(doc: PDFKit.PDFDocument, fecha: Date, cliente: OrdenTrabajo['cliente'], t: TurnoOrden): void {
@@ -130,13 +121,12 @@ function pagina(doc: PDFKit.PDFDocument, fecha: Date, cliente: OrdenTrabajo['cli
 
   y += 38;
   titulo(doc, 'SERVICIOS SOLICITADOS:', IZQ, y);
-  const srv = serviciosDeTurno(t.servicio);
   y += 24;
-  casilla(doc, 'LAVADO EXTERIOR', IZQ, y, srv.exterior, 130);
-  y += 28;
-  casilla(doc, 'LAVADO INTERIOR', IZQ, y, srv.interior, 130);
-  y += 36;
-  campo(doc, 'OTROS- DETALLAR', srv.otros, IZQ, y, DER - IZQ, 100);
+  // Se detalla el servicio realizado tal cual está en el catálogo (nombre y
+  // descripción), en lugar de casillas exterior/interior: los servicios tienen
+  // nombres propios (semi, equipo, etc.) que no encajan en esas dos opciones.
+  detalle(doc, [t.servicio.nombre, t.servicio.descripcion].filter(Boolean).join(' - '), IZQ, y, DER - IZQ);
+  y += 20;
 
   y += 38;
   titulo(doc, 'RESPONSABLE DEL SERVICIO', IZQ, y);
